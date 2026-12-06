@@ -586,6 +586,8 @@ fn serialize(rt: &RichText) -> Vec<u8> {
                 t.replace('&', "&amp;")
                     .replace('<', "&lt;")
                     .replace('>', "&gt;")
+                    // A literal CR is normalized to LF by XML parsers; a character reference survives.
+                    .replace('\r', "&#13;")
                     .as_bytes(),
             ),
             Run::Tag { original_xml, .. } => out.extend_from_slice(original_xml),

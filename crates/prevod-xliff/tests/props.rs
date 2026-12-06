@@ -20,10 +20,9 @@ enum Node {
 }
 
 fn node() -> impl Strategy<Value = Node> {
-    // Text includes XML specials, accents, CJK, astral chars, tab and newline.
-    // ponytail: no \r; XML line-end normalization is out of scope for this property.
+    // Text includes XML specials, accents, CJK, astral chars, tab, newline and CR.
     let leaf = prop_oneof![
-        3 => "[a-zA-Z0-9 &<>\"'.,;é中😀\t\n-]{0,12}".prop_map(Node::Text),
+        3 => "[a-zA-Z0-9 &<>\"'.,;é中😀\t\r\n-]{0,12}".prop_map(Node::Text),
         1 => (1u32..50).prop_map(Node::X),
         1 => (1u32..50).prop_map(Node::Ph),
     ];

@@ -416,3 +416,23 @@ fn mqxliff_uses_the_declared_prefix() {
     let re = Xliff12::parse(t.into_bytes()).unwrap();
     assert_eq!(re.segments[1].state, State::Translated);
 }
+
+#[test]
+fn carriage_return_in_new_text_survives() {
+    let d = load("01-basic.xlf");
+    let text = String::from_utf8(vec![b'a', 13, 10, b'b', 13]).unwrap();
+    let out = d
+        .save(&[Edit {
+            id: "1".into(),
+            target: vec![Run::Text(text.clone())],
+            state: State::Draft,
+        }])
+        .unwrap();
+    let t = String::from_utf8(out.clone()).unwrap();
+    assert!(
+        t.contains("<target state=\"needs-review-translation\">a&#13;"),
+        "{t}"
+    );
+    let re = Xliff12::parse(out).unwrap();
+    assert_eq!(re.segments[0].target, Some(vec![Run::Text(text)]));
+}
