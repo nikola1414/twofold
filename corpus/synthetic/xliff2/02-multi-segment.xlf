@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en-US" trgLang="fr-FR">
+ <file id="f1" original="ui.json">
+  <unit id="u1">
+   <segment id="s1" state="translated">
+     <source>First sentence.</source>
+     <target>Premiere phrase.</target>
+   </segment>
+   <ignorable>
+     <source> </source>
+   </ignorable>
+   <segment id="s2">
+     <source>Second, no target.</source>
+   </segment>
+   <segment>
+     <source>Third has no id: 1,000.5 units.</source>
+     <target>Troisieme : 1 000,5 unites.</target>
+   </segment>
+  </unit>
+ </file>
+</xliff>

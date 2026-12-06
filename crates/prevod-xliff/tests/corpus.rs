@@ -6,7 +6,7 @@ use prevod_xliff::{Edit, Xliff12};
 
 fn corpus() -> Vec<(PathBuf, Vec<u8>)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic");
-    let mut v: Vec<_> = ["xliff12", "sdlxliff"]
+    let mut v: Vec<_> = ["xliff12", "sdlxliff", "xliff2"]
         .iter()
         .flat_map(|d| fs::read_dir(root.join(d)).unwrap())
         .map(|e| e.unwrap().path())
@@ -17,7 +17,7 @@ fn corpus() -> Vec<(PathBuf, Vec<u8>)> {
         })
         .collect();
     v.sort();
-    assert!(v.len() >= 14, "corpus missing");
+    assert!(v.len() >= 21, "corpus missing");
     v
 }
 
@@ -81,10 +81,11 @@ fn editing_each_segment_changes_only_its_spans() {
 }
 
 fn load(name: &str) -> Xliff12 {
-    let dir = if name.ends_with(".sdlxliff") {
-        "sdlxliff"
-    } else {
-        "xliff12"
+    // "xliff2/x.xlf" picks a folder; bare names go by extension.
+    let (dir, name) = match name.split_once('/') {
+        Some(pair) => pair,
+        None if name.ends_with(".sdlxliff") => ("sdlxliff", name),
+        None => ("xliff12", name),
     };
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../corpus/synthetic")
@@ -201,4 +202,78 @@ fn locked_segments_cannot_be_edited() {
             assert!(d.patches(&edit).is_err(), "{name} {}", s.id);
         }
     }
+}
+
+#[test]
+fn reads_xliff2() {
+    use State::*;
+    use prevod_core::Format;
+    let d = load("xliff2/01-states.xlf");
+    assert_eq!(d.format, Format::Xliff2);
+    assert_eq!(
+        (d.src_lang.as_deref(), d.tgt_lang.as_deref()),
+        (Some("en-US"), Some("fr-FR"))
+    );
+    let st: Vec<_> = d.segments.iter().map(|s| s.state).collect();
+    assert_eq!(
+        st,
+        [
+            New, Translated, Translated, Confirmed, Translated, New, Translated
+        ]
+    );
+    assert_eq!(d.segments[0].id, "u1/s1");
+    assert_eq!(d.segments[0].target, None);
+    assert_eq!(d.segments[5].target, Some(vec![]));
+
+    let m = load("xliff2/02-multi-segment.xlf");
+    let ids: Vec<_> = m.segments.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        ["u1/s1", "u1/s2", "u1/3"],
+        "ignorable skipped, missing id numbered"
+    );
+
+    let i = load("xliff2/03-inline-locked.xlf");
+    let tags = i.segments[0]
+        .source
+        .iter()
+        .filter(|r| matches!(r, Run::Tag { .. }))
+        .count();
+    assert_eq!(tags, 3, "pc open, pc close, ph");
+    assert!(i.segments[2].locked && !i.segments[0].locked);
+    assert_eq!(
+        i.segments[3].source,
+        vec![Run::Text("A & B < C é😀".into())]
+    );
+    assert_eq!(load("xliff2/04-v21-crlf-bom.xlf").format, Format::Xliff2);
+}
+
+#[test]
+fn xliff2_state_goes_on_segment() {
+    let d = load("xliff2/01-states.xlf");
+    let edit = |id: &str, state| {
+        let out = d
+            .save(&[Edit {
+                id: id.into(),
+                target: vec![Run::Text("X".into())],
+                state,
+            }])
+            .unwrap();
+        String::from_utf8(out).unwrap()
+    };
+    let t = edit("u2/s1", State::Draft);
+    assert!(
+        t.contains(r#"<segment subState="prevod:draft" id="s1" state="translated">"#),
+        "{t}"
+    );
+    assert!(t.contains("<target>X</target>"));
+    let t = edit("u7/s1", State::Confirmed);
+    assert!(
+        t.contains(r#"<segment id="s1" state="final">"#),
+        "tool subState dropped on state change: {t}"
+    );
+    let t = edit("u1/s1", State::Translated);
+    assert!(t.contains("<source>New text.</source>"), "{t}");
+    assert!(t.contains("<target>X</target>"), "{t}");
+    assert!(t.contains(r#"<segment id="s1" state="translated">"#), "{t}");
 }

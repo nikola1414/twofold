@@ -43,3 +43,14 @@ Regenerate with `python corpus/gen/gen_pkg.py` (after `gen_sdlxliff.py`). Fixed 
 | File | Covers |
 |---|---|
 | sample.sdlppx | SDLPPX-shaped zip: stand-in `.sdlproj` (not a Trados file), `de-DE/` directory entry, the four SDLXLIFF corpus files (deflated), a stored entry, a non-ASCII entry name, an archive comment |
+
+## xliff2/
+
+Regenerate with `python corpus/gen/gen_xliff2.py`.
+
+| File | Covers |
+|---|---|
+| 01-states.xlf | `state` initial/translated/reviewed/final/absent on `<segment>`, missing and empty `<target/>`, a foreign `subState` |
+| 02-multi-segment.xlf | One unit with three segments, an `<ignorable>` between them, a segment without id, locale numbers |
+| 03-inline-locked.xlf | `<pc>`, `<ph/>`, `<sc/>`/`<ec/>`, `<mrk>`, `<notes>`, `<originalData>`, `translate="no"` unit, entities and astral characters |
+| 04-v21-crlf-bom.xlf | XLIFF 2.1 namespace, CRLF line endings, UTF-8 BOM |

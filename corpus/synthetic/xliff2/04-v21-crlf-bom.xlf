@@ -1,0 +1,16 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:2.1" version="2.1" srcLang="en-US" trgLang="fr-FR">
+ <file id="f1" original="ui.json">
+  <unit id="u1">
+   <segment id="s1" state="translated">
+     <source>Windows file, version 2.1.</source>
+     <target>Fichier Windows.</target>
+   </segment>
+  </unit>
+  <unit id="u2">
+   <segment id="s1">
+     <source>Second.</source>
+   </segment>
+  </unit>
+ </file>
+</xliff>

@@ -146,6 +146,7 @@ fn inspect(path: &str, json: bool) -> Result<String, String> {
     let locked = doc.segments.iter().filter(|s| s.locked).count();
     let (fmt_id, fmt_name) = match doc.format {
         prevod_core::Format::SdlXliff => ("sdlxliff", "SDLXLIFF"),
+        prevod_core::Format::Xliff2 => ("xliff-2", "XLIFF 2"),
         _ => ("xliff-1.2", "XLIFF 1.2"),
     };
 

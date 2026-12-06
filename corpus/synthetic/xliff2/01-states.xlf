@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:2.0" version="2.0" srcLang="en-US" trgLang="fr-FR">
+ <file id="f1" original="ui.json">
+  <unit id="u1">
+   <segment id="s1" state="initial">
+     <source>New text.</source>
+   </segment>
+  </unit>
+  <unit id="u2">
+   <segment id="s1" state="translated">
+     <source>Translated.</source>
+     <target>Traduit.</target>
+   </segment>
+  </unit>
+  <unit id="u3">
+   <segment id="s1" state="reviewed">
+     <source>Reviewed.</source>
+     <target>Revu.</target>
+   </segment>
+  </unit>
+  <unit id="u4">
+   <segment id="s1" state="final">
+     <source>Final.</source>
+     <target>Final.</target>
+   </segment>
+  </unit>
+  <unit id="u5">
+   <segment id="s1">
+     <source>No state, has target.</source>
+     <target>Pas d'etat.</target>
+   </segment>
+  </unit>
+  <unit id="u6">
+   <segment id="s1">
+     <source>Empty target element.</source>
+     <target/>
+   </segment>
+  </unit>
+  <unit id="u7">
+   <segment id="s1" state="translated" subState="acme:checked">
+     <source>Tool substate kept on read.</source>
+     <target>Sous-etat.</target>
+   </segment>
+  </unit>
+ </file>
+</xliff>

@@ -46,11 +46,19 @@ pub struct Segment {
     pub state: State,
     pub locked: bool,
     loc: TargetLoc,
+    /// XLIFF 2: the `<segment>` start tag, which carries the state.
+    state_tag: Option<Range<usize>>,
 }
 
 impl Segment {
     /// The byte ranges an edit of this segment may change (empty range = insertion point).
     pub fn target_spans(&self) -> Vec<Range<usize>> {
+        let mut spans: Vec<Range<usize>> = self.state_tag.iter().cloned().collect();
+        spans.extend(self.loc_spans());
+        spans
+    }
+
+    fn loc_spans(&self) -> Vec<Range<usize>> {
         match &self.loc {
             TargetLoc::Element { elem, .. } => std::iter::once(elem.clone()).collect(),
             TargetLoc::Missing { at, .. } => std::iter::once(*at..*at).collect(),
@@ -78,7 +86,7 @@ pub struct Xliff12 {
     /// Languages of the first `<file>` element.
     pub src_lang: Option<String>,
     pub tgt_lang: Option<String>,
-    /// Xliff12, or SdlXliff when the root declares the `sdl` namespace.
+    /// Xliff12, SdlXliff when the root declares the `sdl` namespace, Xliff2 for version 2.x.
     pub format: Format,
 }
 
@@ -97,6 +105,30 @@ fn state_from(attr: Option<&str>, has_text: bool) -> State {
         Some(s) if s.starts_with("needs-") => State::Draft,
         _ if has_text => State::Translated,
         _ => State::New,
+    }
+}
+
+/// XLIFF 2 `state`/`subState` to core state. Draft and rejected have no 2.0
+/// state, so Prevod records them in `subState` (prefix `prevod:`).
+fn state2_from(state: Option<&str>, sub: Option<&str>, has_text: bool) -> State {
+    match (state, sub) {
+        (_, Some("prevod:draft")) => State::Draft,
+        (_, Some("prevod:rejected")) => State::Rejected,
+        (Some("initial"), _) => State::New,
+        (Some("translated" | "reviewed"), _) => State::Translated,
+        (Some("final"), _) => State::Confirmed,
+        _ if has_text => State::Translated,
+        _ => State::New,
+    }
+}
+
+fn state2_value(s: State) -> (&'static str, Option<&'static str>) {
+    match s {
+        State::New => ("initial", None),
+        State::Draft => ("translated", Some("prevod:draft")),
+        State::Translated => ("translated", None),
+        State::Confirmed => ("final", None),
+        State::Rejected => ("initial", Some("prevod:rejected")),
     }
 }
 
@@ -149,7 +181,7 @@ fn runs(inner: &[u8]) -> Result<RichText, Error> {
             Event::Start(e) => {
                 flush(&mut text, &mut out)?;
                 let name = e.local_name().as_ref().to_string();
-                if matches!(name.as_str(), "g" | "mrk") {
+                if matches!(name.as_str(), "g" | "mrk" | "pc") {
                     tag(TagKind::Open, attr(&e, "id"), after, &mut out);
                 } else {
                     // bpt/ept/ph/it/sub carry native code: one opaque tag.
@@ -197,12 +229,15 @@ impl Xliff12 {
             let mut r = Reader::from_reader(&bytes[off..]);
             let mut stack: Vec<String> = Vec::new();
             let mut unit: Option<Unit> = None;
+            // XLIFF 2: the enclosing <unit> (id, locked) and its segment count.
+            let mut unit2: Option<(String, bool, usize)> = None;
             loop {
                 let before = r.buffer_position() as usize + off;
                 let ev = r.read_event()?;
                 let after = r.buffer_position() as usize + off;
                 let top = stack.last().map(String::as_str);
-                let in_unit = top == Some("trans-unit");
+                let in_unit = top == Some("trans-unit")
+                    || (format == Format::Xliff2 && top == Some("segment"));
                 let in_defs = top == Some("seg-defs");
                 let is_start = matches!(ev, Event::Start(_));
                 match ev {
@@ -279,6 +314,34 @@ impl Xliff12 {
                         {
                             format = Format::SdlXliff;
                         }
+                        if name == "xliff"
+                            && attr(&e, "version").is_some_and(|v| v.starts_with('2'))
+                        {
+                            format = Format::Xliff2;
+                            src_lang = attr(&e, "srcLang");
+                            tgt_lang = attr(&e, "trgLang");
+                        }
+                        if format == Format::Xliff2 && name == "unit" {
+                            unit2 = Some((
+                                attr(&e, "id").unwrap_or_default(),
+                                attr(&e, "translate").as_deref() == Some("no"),
+                                0,
+                            ));
+                        }
+                        if format == Format::Xliff2 && name == "segment" {
+                            let (uid, locked, n) =
+                                unit2.as_mut().ok_or(Error("segment outside unit".into()))?;
+                            *n += 1;
+                            let sid = attr(&e, "id").unwrap_or_else(|| n.to_string());
+                            unit = Some(Unit {
+                                id: format!("{uid}/{sid}"),
+                                locked: *locked,
+                                state_tag: Some(before..after),
+                                seg_state: attr(&e, "state"),
+                                sub_state: attr(&e, "subState"),
+                                ..Unit::default()
+                            });
+                        }
                         if name == "file" && src_lang.is_none() {
                             src_lang = attr(&e, "source-language");
                             tgt_lang = attr(&e, "target-language");
@@ -295,7 +358,13 @@ impl Xliff12 {
                     }
                     Event::End(e) => {
                         stack.pop();
-                        if e.local_name().as_ref() == "trans-unit" {
+                        let end_name = e.local_name().as_ref().to_string();
+                        if format == Format::Xliff2 && end_name == "unit" {
+                            unit2 = None;
+                        }
+                        if end_name == "trans-unit"
+                            || (format == Format::Xliff2 && end_name == "segment")
+                        {
                             let u = unit.take().ok_or(Error("unbalanced trans-unit".into()))?;
                             if u.seg_source.is_some() {
                                 segments.extend(u.into_sdl_segments(&bytes)?);
@@ -352,6 +421,13 @@ impl Xliff12 {
                 return Err(Error(format!("segment {} is locked", ed.id)));
             }
             let body = serialize(&ed.target);
+            // XLIFF 2 keeps the state on <segment>, not on <target>.
+            if let Some(st) = &seg.state_tag {
+                let (state, sub) = state2_value(ed.state);
+                let tag = set_attr(&self.bytes[st.clone()], "state", Some(state));
+                patches.push((st.clone(), set_attr(&tag, "subState", sub)));
+            }
+            let v2 = seg.state_tag.is_some();
             match &seg.loc {
                 TargetLoc::Element {
                     elem,
@@ -359,26 +435,31 @@ impl Xliff12 {
                     inner,
                     name,
                 } => {
-                    let tag = set_attr(
-                        &self.bytes[start_tag.clone()],
-                        "state",
-                        Some(state_value(ed.state)),
-                    );
+                    let tag = if v2 {
+                        self.bytes[start_tag.clone()].to_vec()
+                    } else {
+                        set_attr(
+                            &self.bytes[start_tag.clone()],
+                            "state",
+                            Some(state_value(ed.state)),
+                        )
+                    };
                     let new = self.fill(elem, &tag, inner, &body, name);
                     patches.push((elem.clone(), new));
                 }
-                TargetLoc::Missing { at, indent } => patches.push((
-                    *at..*at,
-                    [
-                        indent,
-                        &b"<target state=\""[..],
-                        state_value(ed.state).as_bytes(),
-                        b"\">",
-                        &body,
-                        b"</target>",
-                    ]
-                    .concat(),
-                )),
+                TargetLoc::Missing { at, indent } => {
+                    let open = if v2 {
+                        b"<target>".to_vec()
+                    } else {
+                        [
+                            b"<target state=\"",
+                            state_value(ed.state).as_bytes(),
+                            b"\">",
+                        ]
+                        .concat()
+                    };
+                    patches.push((*at..*at, [&indent[..], &open, &body, b"</target>"].concat()))
+                }
                 TargetLoc::Sdl { mrk, def } => {
                     // ponytail: needs an existing target <mrk> and <sdl:seg>; Trados always writes both.
                     let Mrk {
@@ -429,6 +510,7 @@ fn target_seg(id: &str, state: State, target: Option<RichText>, loc: TargetLoc) 
         state,
         locked: false,
         loc,
+        state_tag: None,
     }
 }
 
@@ -578,6 +660,10 @@ struct Unit {
     seg_source: Option<Vec<Mrk>>,
     target_mrks: Vec<Mrk>,
     defs: Vec<SegDef>,
+    /// XLIFF 2 `<segment>` start tag and its state attributes.
+    state_tag: Option<Range<usize>>,
+    seg_state: Option<String>,
+    sub_state: Option<String>,
 }
 
 impl Unit {
@@ -615,6 +701,15 @@ impl Unit {
         });
         seg.source = source;
         seg.locked = self.locked;
+        if self.state_tag.is_some() {
+            let has_text = seg.target.as_ref().is_some_and(text_of);
+            seg.state = state2_from(
+                self.seg_state.as_deref(),
+                self.sub_state.as_deref(),
+                has_text,
+            );
+            seg.state_tag = self.state_tag;
+        }
         Ok(seg)
     }
 
@@ -642,6 +737,7 @@ impl Unit {
                     mrk: tm,
                     def: def.map(|d| d.start_tag.clone()),
                 },
+                state_tag: None,
             });
         }
         Ok(out)
