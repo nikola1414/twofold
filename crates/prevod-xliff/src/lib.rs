@@ -422,6 +422,7 @@ impl Xliff12 {
             }
             let body = serialize(&ed.target);
             // XLIFF 2 keeps the state on <segment>, not on <target>.
+            // Always rewritten on edit: changed text invalidates any earlier review, so a stale subState goes too.
             if let Some(st) = &seg.state_tag {
                 let (state, sub) = state2_value(ed.state);
                 let tag = set_attr(&self.bytes[st.clone()], "state", Some(state));
