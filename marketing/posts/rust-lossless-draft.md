@@ -82,7 +82,7 @@ The second edits segments one at a time, appending text with characters that nee
 - every byte after it is unchanged,
 - re-parsing the output gives back exactly the target that was written, in the Draft state, with the same number of segments.
 
-It does this for every segment in the small files and a sample of about 50 in the 2,500-unit file. There is also a test that malformed input (truncated XML, mismatched tags, invalid bytes, an empty file) returns an error instead of panicking.
+It does this for every segment in the small files and a sample of about 50 in the 2,500-unit file. There is also a test that feeds malformed input (truncated XML, mismatched tags, invalid bytes, an empty file) and checks the parser does not panic. Property-based tests and fuzz targets are next.
 
 ## What this does not prove yet
 
