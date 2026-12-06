@@ -19,9 +19,9 @@ Only the owner of a task changes its status (PM may change any).
 | T-008 | prevod-pkg: SDLPPX unzip, SDLRPX build (only changed files replaced, zip entries otherwise preserved). Timestamped backup before any write (architecture 7.7). | Round-trip test on a synthetic package | Done |
 | T-009 | XLIFF 2.x support | Round-trip tests | Done |
 | T-010 | MQXLIFF support | Round-trip tests | Done |
-| T-011 | proptest round-trip of random tagged text; `cargo fuzz` targets for each parser (fuzz target code only; running it is optional). Parsers must never panic on malformed input. | proptest green | Ready |
+| T-011 | proptest round-trip of random tagged text; `cargo fuzz` targets for each parser (fuzz target code only; running it is optional). Parsers must never panic on malformed input. | proptest green | In review |
 | T-013 | prevod-qa: map 3-letter ISO 639-2 codes used by memoQ (ger/deu, fre/fra, srp, hrv, ita, spa, por, rus, pol, ces/cze, nld/dut, ...) to the 2-letter decimal-separator list. | Unit test: "ger" behaves like "de" | Ready |
-| T-014 | Status write mapping per the 2026-12-06 decision-log entry "A human confirm is the translator's confirmation": all four formats write only translator-level statuses. Applies to merged SDLXLIFF/XLIFF 1.2 code and T-009/T-010. Also: when adding mq:status, use the memoQ namespace prefix the file declares (or error), never hardcoded "mq:". | Test per format: confirm writes the translator-level status; no reviewer-level status string can ever be written | In progress |
+| T-014 | Status write mapping per the 2026-12-06 decision-log entry "A human confirm is the translator's confirmation": all four formats write only translator-level statuses. Applies to merged SDLXLIFF/XLIFF 1.2 code and T-009/T-010. Also: when adding mq:status, use the memoQ namespace prefix the file declares (or error), never hardcoded "mq:". | Test per format: confirm writes the translator-level status; no reviewer-level status string can ever be written | Done |
 | T-012 | Copy marketing/github/ drafts (ISSUE_TEMPLATE, CONTRIBUTING.md) into `.github/` and repo root. Low priority: do after T-006. | Files in place, YAML valid | Ready |
 
 ## Marketing (owner: marketing)
