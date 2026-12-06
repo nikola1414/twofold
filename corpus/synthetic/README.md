@@ -35,3 +35,11 @@ SDLXLIFF shape (`seg-source`, `mrk mtype="seg"`, `sdl:seg-defs`); no Trados outp
 | 02-multi-segment.sdlxliff | One trans-unit with three segments, one empty self-closing target mrk, locale numbers |
 | 03-tags-locked.sdlxliff | Segment mrks nested inside `<g>`, inline `<x/>`/`<g>`, `locked="true"`, `sdl:seg` with `sdl:value` children |
 | 04-crlf-bom.sdlxliff | CRLF line endings and UTF-8 BOM |
+
+## pkg/
+
+Regenerate with `python corpus/gen/gen_pkg.py` (after `gen_sdlxliff.py`). Fixed timestamps, reproducible.
+
+| File | Covers |
+|---|---|
+| sample.sdlppx | SDLPPX-shaped zip: stand-in `.sdlproj` (not a Trados file), `de-DE/` directory entry, the four SDLXLIFF corpus files (deflated), a stored entry, a non-ASCII entry name, an archive comment |
