@@ -88,6 +88,8 @@ pub struct Xliff12 {
     pub tgt_lang: Option<String>,
     /// Xliff12, SdlXliff when the root declares the `sdl` namespace, Xliff2 for version 2.x.
     pub format: Format,
+    /// MQXLIFF: the prefix the file binds to the memoQ namespace.
+    mq_prefix: Option<String>,
 }
 
 fn attr(e: &BytesStart, name: &str) -> Option<String> {
@@ -127,7 +129,7 @@ fn state2_value(s: State) -> (&'static str, Option<&'static str>) {
         State::New => ("initial", None),
         State::Draft => ("translated", Some("prevod:draft")),
         State::Translated => ("translated", None),
-        State::Confirmed => ("final", None),
+        State::Confirmed => ("translated", None),
         State::Rejected => ("initial", Some("prevod:rejected")),
     }
 }
@@ -150,7 +152,7 @@ fn mq_status_value(s: State) -> &'static str {
         State::New => "NotStarted",
         State::Draft => "Editing",
         State::Translated => "ManuallyConfirmed",
-        State::Confirmed => "Reviewer1Confirmed",
+        State::Confirmed => "ManuallyConfirmed",
         State::Rejected => "Rejected",
     }
 }
@@ -160,7 +162,7 @@ fn state_value(s: State) -> &'static str {
         State::New => "new",
         State::Draft => "needs-review-translation",
         State::Translated => "translated",
-        State::Confirmed => "final",
+        State::Confirmed => "translated",
         State::Rejected => "needs-translation",
     }
 }
@@ -242,6 +244,7 @@ impl Xliff12 {
         let mut segments = Vec::new();
         let (mut src_lang, mut tgt_lang) = (None, None);
         let mut format = Format::Xliff12;
+        let mut mq_prefix = None;
         {
             // quick-xml skips a BOM and counts positions after it; count from the BOM ourselves.
             let off = if bytes.starts_with(b"\xEF\xBB\xBF") {
@@ -337,12 +340,17 @@ impl Xliff12 {
                         {
                             format = Format::SdlXliff;
                         }
+                        // memoQ: whatever prefix the root binds to the "MQXliff" namespace.
                         if name == "xliff"
-                            && e.attributes()
-                                .flatten()
-                                .any(|a| a.key.as_ref() == "xmlns:mq")
+                            && let Some(p) = e.attributes().flatten().find_map(|a| {
+                                let key = a.key.as_ref().to_string();
+                                (a.value == "MQXliff")
+                                    .then(|| key.strip_prefix("xmlns:").map(String::from))
+                                    .flatten()
+                            })
                         {
                             format = Format::MqXliff;
+                            mq_prefix = Some(p);
                         }
                         if name == "xliff"
                             && attr(&e, "version").is_some_and(|v| v.starts_with('2'))
@@ -421,6 +429,7 @@ impl Xliff12 {
             src_lang,
             tgt_lang,
             format,
+            mq_prefix,
         })
     }
 
@@ -464,8 +473,12 @@ impl Xliff12 {
             if let Some(st) = &seg.state_tag {
                 let tag = &self.bytes[st.clone()];
                 let new = if self.format == Format::MqXliff {
-                    // ponytail: assumes the "mq" prefix memoQ always uses.
-                    set_attr(tag, "mq:status", Some(mq_status_value(ed.state)))
+                    // Use the file's own prefix: an undeclared one would make the XML invalid.
+                    let p = self
+                        .mq_prefix
+                        .as_deref()
+                        .ok_or(Error("memoQ namespace prefix not declared".into()))?;
+                    set_attr(tag, &format!("{p}:status"), Some(mq_status_value(ed.state)))
                 } else {
                     let (state, sub) = state2_value(ed.state);
                     set_attr(&set_attr(tag, "state", Some(state)), "subState", sub)
@@ -690,7 +703,7 @@ fn conf_value(s: State) -> Option<&'static str> {
         State::New => None,
         State::Draft => Some("Draft"),
         State::Translated => Some("Translated"),
-        State::Confirmed => Some("ApprovedTranslation"),
+        State::Confirmed => Some("Translated"),
         State::Rejected => Some("RejectedTranslation"),
     }
 }
@@ -791,5 +804,53 @@ impl Unit {
             });
         }
         Ok(out)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const ALL: [State; 5] = [
+        State::New,
+        State::Draft,
+        State::Translated,
+        State::Confirmed,
+        State::Rejected,
+    ];
+
+    /// Decision 2026-12-06: Prevod never writes reviewer-level statuses.
+    const REVIEWER_LEVEL: [&str; 7] = [
+        "ApprovedTranslation",
+        "ApprovedSignOff",
+        "Reviewer1Confirmed",
+        "Reviewer2Confirmed",
+        "Proofread",
+        "final",
+        "signed-off",
+    ];
+
+    #[test]
+    fn no_writer_emits_a_reviewer_level_status() {
+        for s in ALL {
+            let written = [
+                Some(state_value(s)),
+                Some(state2_value(s).0),
+                state2_value(s).1,
+                conf_value(s),
+                Some(mq_status_value(s)),
+            ];
+            for w in written.into_iter().flatten() {
+                assert!(!REVIEWER_LEVEL.contains(&w), "{s:?} writes {w}");
+            }
+        }
+    }
+
+    #[test]
+    fn confirmed_writes_translator_level() {
+        assert_eq!(state_value(State::Confirmed), "translated");
+        assert_eq!(state2_value(State::Confirmed), ("translated", None));
+        assert_eq!(conf_value(State::Confirmed), Some("Translated"));
+        assert_eq!(mq_status_value(State::Confirmed), "ManuallyConfirmed");
     }
 }

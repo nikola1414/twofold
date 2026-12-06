@@ -272,7 +272,7 @@ fn xliff2_state_goes_on_segment() {
     assert!(t.contains("<target>X</target>"));
     let t = edit("u7/s1", State::Confirmed);
     assert!(
-        t.contains(r#"<segment id="s1" state="final">"#),
+        t.contains(r#"<segment id="s1" state="translated">"#),
         "tool subState dropped on state change: {t}"
     );
     let t = edit("u1/s1", State::Translated);
@@ -327,4 +327,86 @@ fn reads_and_writes_mqxliff() {
     let l = load("mqxliff/02-tags-locked.mqxliff");
     assert!(!l.segments[0].locked && l.segments[1].locked);
     assert_eq!(load("mqxliff/03-crlf-bom.mqxliff").format, Format::MqXliff);
+}
+
+#[test]
+fn confirm_writes_translator_level_status_in_every_format() {
+    // Every segment of every format, so a segment already in a reviewer state is covered too.
+    let cases = [
+        ("01-basic.xlf", r#"state="translated""#),
+        ("05-locked.xlf", r#"state="translated""#),
+        ("01-conf-levels.sdlxliff", r#"conf="Translated""#),
+        ("xliff2/01-states.xlf", r#"state="translated""#),
+        (
+            "mqxliff/01-statuses.mqxliff",
+            r#"mq:status="ManuallyConfirmed""#,
+        ),
+    ];
+    let reviewer = [
+        "ApprovedTranslation",
+        "ApprovedSignOff",
+        "Reviewer1Confirmed",
+        "Reviewer2Confirmed",
+        "Proofread",
+        "\"final\"",
+        "signed-off",
+    ];
+    for (file, want) in cases {
+        let d = load(file);
+        for seg in d.segments.iter().filter(|s| !s.locked) {
+            let patches = d
+                .patches(&[Edit {
+                    id: seg.id.clone(),
+                    target: vec![Run::Text("X".into())],
+                    state: State::Confirmed,
+                }])
+                .unwrap();
+            let written: String = patches
+                .iter()
+                .map(|(_, b)| String::from_utf8_lossy(b).into_owned())
+                .collect();
+            assert!(written.contains(want), "{file} {}: {written}", seg.id);
+            for r in reviewer {
+                assert!(!written.contains(r), "{file} {}: wrote {r}", seg.id);
+            }
+        }
+    }
+}
+
+#[test]
+fn mqxliff_uses_the_declared_prefix() {
+    use prevod_core::Format;
+    let xml = r#"<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:m="MQXliff" version="1.2"><file source-language="eng" target-language="ger"><body>
+<trans-unit id="1" m:status="Editing"><source>A</source><target>B</target></trans-unit>
+<trans-unit id="2"><source>C</source></trans-unit>
+</body></file></xliff>"#;
+    let d = Xliff12::parse(xml.as_bytes().to_vec()).unwrap();
+    assert_eq!(d.format, Format::MqXliff);
+    assert_eq!(d.segments[0].state, State::Draft);
+    let out = d
+        .save(&[
+            Edit {
+                id: "1".into(),
+                target: vec![Run::Text("X".into())],
+                state: State::Confirmed,
+            },
+            Edit {
+                id: "2".into(),
+                target: vec![Run::Text("Y".into())],
+                state: State::Translated,
+            },
+        ])
+        .unwrap();
+    let t = String::from_utf8(out).unwrap();
+    assert!(
+        t.contains(r#"<trans-unit id="1" m:status="ManuallyConfirmed">"#),
+        "{t}"
+    );
+    assert!(
+        t.contains(r#"<trans-unit m:status="ManuallyConfirmed" id="2">"#),
+        "{t}"
+    );
+    assert!(!t.contains("mq:"), "{t}");
+    let re = Xliff12::parse(t.into_bytes()).unwrap();
+    assert_eq!(re.segments[1].state, State::Translated);
 }
