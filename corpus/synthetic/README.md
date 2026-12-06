@@ -66,3 +66,14 @@ real memoQ files when available.
 | 01-statuses.mqxliff | `mq:status` NotStarted/Editing/Pretranslated/ManuallyConfirmed/Reviewer1Confirmed/Rejected/absent, missing target, `mq:percent` |
 | 02-tags-locked.mqxliff | `<bpt>/<ept>/<ph>` inline codes, `mq:locked="locked"`, locale numbers |
 | 03-crlf-bom.mqxliff | CRLF line endings, UTF-8 BOM, empty target |
+
+## tmx/
+
+Regenerate with `python corpus/gen/gen_tmx.py`. Hand-written TMX 1.4b.
+
+| File | Covers |
+|---|---|
+| 01-basic.tmx | `x-client`/`client` and `x-domain`/`domain` props, creationdate vs changedate, entities, a unit with no target, source tuv not first |
+| 02-tags.tmx | `bpt`/`ept`, `ph` (with nested `sub`), `it`, CJK and emoji, CDATA |
+| 03-multilang.tmx | `srclang="*all*"`, three languages in one unit |
+| 04-crlf-bom.tmx | CRLF line endings, UTF-8 BOM, script subtag (`sr-Latn-RS`), extra whitespace |

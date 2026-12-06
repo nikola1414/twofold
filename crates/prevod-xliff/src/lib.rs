@@ -167,8 +167,8 @@ fn state_value(s: State) -> &'static str {
     }
 }
 
-/// Parse inline content into runs. Tags keep their exact original bytes.
-fn runs(inner: &[u8]) -> Result<RichText, Error> {
+/// Parse inline content (XLIFF or TMX) into runs. Tags keep their exact original bytes.
+pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
     let mut r = Reader::from_reader(inner);
     let mut out = Vec::new();
     let mut text: Option<Range<usize>> = None;

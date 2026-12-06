@@ -1,0 +1,14 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4">
+ <header creationtool="gen_tmx.py" creationtoolversion="1" segtype="sentence" o-tmf="synthetic" adminlang="en-US" srclang="en-GB" datatype="plaintext"/>
+ <body>
+  <tu>
+   <tuv xml:lang="en-GB"><seg>Windows file with BOM.</seg></tuv>
+   <tuv xml:lang="sr-Latn-RS"><seg>Windows fajl sa BOM.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="en-GB"><seg>Second   entry	with  spaces.</seg></tuv>
+   <tuv xml:lang="sr-Latn-RS"><seg>Drugi unos.</seg></tuv>
+  </tu>
+ </body>
+</tmx>

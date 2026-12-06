@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4">
+ <header creationtool="gen_tmx.py" creationtoolversion="1" segtype="sentence" o-tmf="synthetic" adminlang="en-US" srclang="en-US" datatype="plaintext"/>
+ <body>
+  <tu tuid="1" creationdate="20240115T120000Z">
+   <prop type="x-client">Acme</prop>
+   <prop type="x-domain">UI</prop>
+   <tuv xml:lang="en-US"><seg>Hello world.</seg></tuv>
+   <tuv xml:lang="de-DE"><seg>Hallo Welt.</seg></tuv>
+  </tu>
+  <tu changedate="20240301T080000Z" creationdate="20240201T080000Z">
+   <tuv xml:lang="en-US"><seg>Save &amp; close</seg></tuv>
+   <tuv xml:lang="de-DE"><seg>Speichern &amp; schließen</seg></tuv>
+  </tu>
+  <tu>
+   <prop type="client">Globex</prop>
+   <prop type="domain">Legal</prop>
+   <tuv xml:lang="en-US"><seg>Price: 1,000.50 EUR &lt;net&gt;</seg></tuv>
+   <tuv xml:lang="de-DE"><seg>Preis: 1.000,50 EUR &lt;netto&gt;</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="en-US"><seg>No target here.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="de-DE"><seg>Nur Ziel.</seg></tuv>
+   <tuv xml:lang="en-US"><seg>Target first, source second.</seg></tuv>
+  </tu>
+ </body>
+</tmx>

@@ -1,0 +1,227 @@
+use std::fs;
+use std::path::PathBuf;
+
+use prevod_core::{Run, TagKind};
+use prevod_tm::{Entry, Tm, normalize};
+use proptest::prelude::*;
+
+const FILES: [(&str, usize); 4] = [
+    ("01-basic.tmx", 4),
+    ("02-tags.tmx", 5),
+    ("03-multilang.tmx", 3),
+    ("04-crlf-bom.tmx", 2),
+];
+
+fn corpus(name: &str) -> Vec<u8> {
+    fs::read(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../corpus/synthetic/tmx")
+            .join(name),
+    )
+    .unwrap()
+}
+
+fn import(name: &str) -> Tm {
+    let mut tm = Tm::in_memory().unwrap();
+    tm.import_tmx(&corpus(name)[..]).unwrap();
+    tm
+}
+
+#[test]
+fn imports_every_corpus_file() {
+    for (name, n) in FILES {
+        let mut tm = Tm::in_memory().unwrap();
+        assert_eq!(tm.import_tmx(&corpus(name)[..]).unwrap(), n, "{name}");
+        assert_eq!(tm.len().unwrap(), n, "{name}");
+    }
+}
+
+#[test]
+fn reads_entries_and_metadata() {
+    let e = import("01-basic.tmx").entries().unwrap();
+    let first = Entry {
+        src_lang: "en-US".into(),
+        tgt_lang: "de-DE".into(),
+        source: "Hello world.".into(),
+        target: "Hallo Welt.".into(),
+        client: Some("Acme".into()),
+        domain: Some("UI".into()),
+        date: Some("20240115T120000Z".into()),
+    };
+    assert_eq!(e[0], first);
+    assert_eq!(e[1].source, "Save &amp; close", "inner XML kept as written");
+    assert_eq!(
+        e[1].source_runs().unwrap(),
+        vec![Run::Text("Save & close".into())]
+    );
+    assert_eq!(
+        e[1].date.as_deref(),
+        Some("20240301T080000Z"),
+        "changedate wins"
+    );
+    assert_eq!(
+        (e[2].client.as_deref(), e[2].domain.as_deref()),
+        (Some("Globex"), Some("Legal"))
+    );
+    // Source found by header srclang even when it is not the first tuv.
+    assert_eq!(
+        (e[3].src_lang.as_str(), e[3].tgt_lang.as_str()),
+        ("en-US", "de-DE")
+    );
+    assert_eq!(e[3].source, "Target first, source second.");
+
+    let m = import("03-multilang.tmx").entries().unwrap();
+    let pairs: Vec<_> = m
+        .iter()
+        .map(|e| (e.src_lang.as_str(), e.tgt_lang.as_str()))
+        .collect();
+    assert_eq!(pairs, [("en", "de"), ("en", "fr"), ("en", "de")]);
+
+    let b = import("04-crlf-bom.tmx").entries().unwrap();
+    assert_eq!(b[0].tgt_lang, "sr-Latn-RS");
+}
+
+#[test]
+fn inline_tags_are_opaque_runs() {
+    let e = import("02-tags.tmx").entries().unwrap();
+    let runs = e[0].source_runs().unwrap();
+    let kinds: Vec<_> = runs
+        .iter()
+        .map(|r| match r {
+            Run::Text(t) => t.clone(),
+            Run::Tag {
+                kind, original_xml, ..
+            } => format!("{kind:?}:{}", String::from_utf8_lossy(original_xml)),
+        })
+        .collect();
+    assert_eq!(
+        kinds,
+        [
+            "Click ",
+            r#"Open:<bpt i="1" x="1">&lt;b&gt;</bpt>"#,
+            "here",
+            r#"Close:<ept i="1">&lt;/b&gt;</ept>"#,
+            " now.",
+        ]
+    );
+    // ph with a nested <sub> is one opaque tag.
+    let ph = e[2].source_runs().unwrap();
+    assert!(
+        matches!(&ph[1], Run::Tag { kind: TagKind::Standalone, original_xml, .. }
+        if original_xml == br#"<ph x="4">{1}<sub>note text</sub></ph>"#)
+    );
+    assert_eq!(
+        e[4].source_runs().unwrap(),
+        vec![
+            Run::Text("CDATA ".into()),
+            Run::Text("<raw> & stuff".into()),
+            Run::Text(" kept".into()),
+        ]
+    );
+}
+
+#[test]
+fn normalized_source_uses_placeholders() {
+    let tm = import("01-basic.tmx");
+    assert_eq!(tm.norms().unwrap()[2], "price: # eur <net>");
+    let tags = import("02-tags.tmx");
+    assert_eq!(tags.norms().unwrap()[0], "click \u{FFFC}here\u{FFFC} now.");
+    let ws = import("04-crlf-bom.tmx");
+    assert_eq!(ws.norms().unwrap()[1], "second entry with spaces.");
+    assert_eq!(normalize(&vec![Run::Text("ÄB 12 x".into())]), "äb # x");
+}
+
+#[test]
+fn import_export_import_keeps_every_entry() {
+    let mut all = Tm::in_memory().unwrap();
+    for (name, _) in FILES {
+        let tm = import(name);
+        let mut out = Vec::new();
+        tm.export_tmx(&mut out).unwrap();
+        let mut back = Tm::in_memory().unwrap();
+        back.import_tmx(&out[..]).unwrap();
+        assert_eq!(back.entries().unwrap(), tm.entries().unwrap(), "{name}");
+        assert_eq!(back.norms().unwrap(), tm.norms().unwrap(), "{name}");
+        all.import_tmx(&corpus(name)[..]).unwrap();
+    }
+    // Mixed source languages export with srclang="*all*" and still round-trip.
+    let mut out = Vec::new();
+    all.export_tmx(&mut out).unwrap();
+    assert!(String::from_utf8_lossy(&out).contains(r#"srclang="*all*""#));
+    let mut back = Tm::in_memory().unwrap();
+    back.import_tmx(&out[..]).unwrap();
+    assert_eq!(back.entries().unwrap(), all.entries().unwrap());
+}
+
+#[test]
+fn stored_on_disk() {
+    let path = std::env::temp_dir().join(format!("prevod-tm-{}.db", std::process::id()));
+    let _ = fs::remove_file(&path);
+    Tm::open(&path)
+        .unwrap()
+        .import_tmx(&corpus("01-basic.tmx")[..])
+        .unwrap();
+    assert_eq!(Tm::open(&path).unwrap().len().unwrap(), 4);
+    fs::remove_file(&path).unwrap();
+}
+
+#[test]
+fn malformed_tmx_is_an_error_and_stores_nothing() {
+    let mut tm = Tm::in_memory().unwrap();
+    for bad in [
+        &b""[..],
+        b"<other/>",
+        b"<tmx version=\"1.4\"><body>",
+        b"<tmx><body><tu><tuv xml:lang=\"en\"><seg>open",
+        b"<tmx><body></tu></body></tmx>",
+        b"<tmx/><tmx/>",
+        b"\xff\xfe<\0t\0m\0x\0",
+        b"\xff\xff\xff",
+    ] {
+        assert!(
+            tm.import_tmx(bad).is_err(),
+            "{:?}",
+            String::from_utf8_lossy(bad)
+        );
+    }
+    // Error after some good units: the whole import rolls back.
+    let mut cut = corpus("01-basic.tmx");
+    cut.truncate(cut.len() - 30);
+    assert!(tm.import_tmx(&cut[..]).is_err());
+    assert_eq!(tm.len().unwrap(), 0);
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig::with_cases(256))]
+
+    #[test]
+    fn random_bytes_never_panic(bytes in prop::collection::vec(any::<u8>(), 0..400)) {
+        let _ = Tm::in_memory().unwrap().import_tmx(&bytes[..]);
+    }
+
+    #[test]
+    fn damaged_tmx_never_panics(
+        file in prop::sample::select(vec!["01-basic.tmx", "02-tags.tmx", "03-multilang.tmx"]),
+        edits in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>(), 0u8..3), 1..6),
+    ) {
+        let mut bytes = corpus(file);
+        for (at, byte, op) in edits {
+            let i = at.index(bytes.len() + 1);
+            match op {
+                0 if i < bytes.len() => bytes[i] = byte,
+                1 => bytes.insert(i, byte),
+                _ if i < bytes.len() => { bytes.remove(i); }
+                _ => {}
+            }
+        }
+        let mut tm = Tm::in_memory().unwrap();
+        if tm.import_tmx(&bytes[..]).is_ok() {
+            for e in tm.entries().unwrap() {
+                let _ = e.source_runs();
+                let _ = e.target_runs();
+            }
+            let mut out = Vec::new();
+            tm.export_tmx(&mut out).unwrap();
+        }
+    }
+}

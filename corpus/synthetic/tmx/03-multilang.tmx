@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4">
+ <header creationtool="gen_tmx.py" creationtoolversion="1" segtype="sentence" o-tmf="synthetic" adminlang="en-US" srclang="*all*" datatype="plaintext"/>
+ <body>
+  <tu>
+   <tuv xml:lang="en"><seg>Open the file.</seg></tuv>
+   <tuv xml:lang="de"><seg>Datei öffnen.</seg></tuv>
+   <tuv xml:lang="fr"><seg>Ouvrez le fichier.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="en"><seg>Close.</seg></tuv>
+   <tuv xml:lang="de"><seg>Schließen.</seg></tuv>
+  </tu>
+ </body>
+</tmx>

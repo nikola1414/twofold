@@ -1,0 +1,14 @@
+[package]
+name = "prevod-tm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+prevod-core = { path = "../prevod-core" }
+prevod-xliff = { path = "../prevod-xliff" }
+quick-xml = "0.42"
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+
+[dev-dependencies]
+proptest = "1.12.0"
