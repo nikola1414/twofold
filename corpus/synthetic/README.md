@@ -54,3 +54,15 @@ Regenerate with `python corpus/gen/gen_xliff2.py`.
 | 02-multi-segment.xlf | One unit with three segments, an `<ignorable>` between them, a segment without id, locale numbers |
 | 03-inline-locked.xlf | `<pc>`, `<ph/>`, `<sc/>`/`<ec/>`, `<mrk>`, `<notes>`, `<originalData>`, `translate="no"` unit, entities and astral characters |
 | 04-v21-crlf-bom.xlf | XLIFF 2.1 namespace, CRLF line endings, UTF-8 BOM |
+
+## mqxliff/
+
+Regenerate with `python corpus/gen/gen_mqxliff.py`. Hand-written to the public MQXLIFF shape
+(XLIFF 1.2 plus `mq:` attributes); no memoQ output. Status names should be checked against
+real memoQ files when available.
+
+| File | Covers |
+|---|---|
+| 01-statuses.mqxliff | `mq:status` NotStarted/Editing/Pretranslated/ManuallyConfirmed/Reviewer1Confirmed/Rejected/absent, missing target, `mq:percent` |
+| 02-tags-locked.mqxliff | `<bpt>/<ept>/<ph>` inline codes, `mq:locked="locked"`, locale numbers |
+| 03-crlf-bom.mqxliff | CRLF line endings, UTF-8 BOM, empty target |

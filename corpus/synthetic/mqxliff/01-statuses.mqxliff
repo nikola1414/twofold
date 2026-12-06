@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:mq="MQXliff" version="1.2">
+ <file original="manual.docx" source-language="eng" target-language="ger" datatype="x-docx" mq:id="00000000-0000-0000-0000-000000000003">
+  <body>
+   <trans-unit id="1" mq:status="NotStarted" mq:segmentguid="00000000-0000-0000-0000-000000000001">
+    <source xml:space="preserve">Not started.</source>
+    <target xml:space="preserve"></target>
+   </trans-unit>
+   <trans-unit id="2" mq:status="Editing" mq:segmentguid="00000000-0000-0000-0000-000000000002">
+    <source xml:space="preserve">Being edited.</source>
+    <target xml:space="preserve">In Bearbeitung.</target>
+   </trans-unit>
+   <trans-unit id="3" mq:status="Pretranslated" mq:segmentguid="00000000-0000-0000-0000-000000000003" mq:percent="100" mq:translatorcommitmatchrate="100">
+    <source xml:space="preserve">Pretranslated.</source>
+    <target xml:space="preserve">Vorübersetzt.</target>
+   </trans-unit>
+   <trans-unit id="4" mq:status="ManuallyConfirmed" mq:segmentguid="00000000-0000-0000-0000-000000000004">
+    <source xml:space="preserve">Confirmed.</source>
+    <target xml:space="preserve">Bestätigt.</target>
+   </trans-unit>
+   <trans-unit id="5" mq:status="Reviewer1Confirmed" mq:segmentguid="00000000-0000-0000-0000-000000000005">
+    <source xml:space="preserve">Reviewed.</source>
+    <target xml:space="preserve">Geprüft.</target>
+   </trans-unit>
+   <trans-unit id="6" mq:status="Rejected" mq:segmentguid="00000000-0000-0000-0000-000000000006">
+    <source xml:space="preserve">Rejected.</source>
+    <target xml:space="preserve">Abgelehnt.</target>
+   </trans-unit>
+   <trans-unit id="7" mq:segmentguid="00000000-0000-0000-0000-000000000007">
+    <source xml:space="preserve">No status, no target.</source>
+   </trans-unit>
+  </body>
+ </file>
+</xliff>

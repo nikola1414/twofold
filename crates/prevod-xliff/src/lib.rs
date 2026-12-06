@@ -132,6 +132,29 @@ fn state2_value(s: State) -> (&'static str, Option<&'static str>) {
     }
 }
 
+/// memoQ `mq:status` to core state. Translator confirmation is Translated;
+/// reviewer confirmation is Confirmed; unconfirmed work is Draft.
+// ponytail: status names from public docs; check against real memoQ files when the owner supplies them.
+fn mq_status(status: Option<&str>) -> State {
+    match status {
+        Some("ManuallyConfirmed") => State::Translated,
+        Some("Reviewer1Confirmed" | "Reviewer2Confirmed" | "Proofread") => State::Confirmed,
+        Some("Rejected") => State::Rejected,
+        Some("NotStarted") | None => State::New,
+        Some(_) => State::Draft,
+    }
+}
+
+fn mq_status_value(s: State) -> &'static str {
+    match s {
+        State::New => "NotStarted",
+        State::Draft => "Editing",
+        State::Translated => "ManuallyConfirmed",
+        State::Confirmed => "Reviewer1Confirmed",
+        State::Rejected => "Rejected",
+    }
+}
+
 fn state_value(s: State) -> &'static str {
     match s {
         State::New => "new",
@@ -315,6 +338,13 @@ impl Xliff12 {
                             format = Format::SdlXliff;
                         }
                         if name == "xliff"
+                            && e.attributes()
+                                .flatten()
+                                .any(|a| a.key.as_ref() == "xmlns:mq")
+                        {
+                            format = Format::MqXliff;
+                        }
+                        if name == "xliff"
                             && attr(&e, "version").is_some_and(|v| v.starts_with('2'))
                         {
                             format = Format::Xliff2;
@@ -347,10 +377,18 @@ impl Xliff12 {
                             tgt_lang = attr(&e, "target-language");
                         }
                         if name == "trans-unit" {
+                            let mq = format == Format::MqXliff;
                             unit = Some(Unit {
                                 id: attr(&e, "id").unwrap_or_default(),
+                                // memoQ writes mq:locked="locked"; others "true".
                                 locked: attr(&e, "translate").as_deref() == Some("no")
-                                    || attr(&e, "locked").as_deref() == Some("true"),
+                                    || attr(&e, "locked").is_some_and(|v| {
+                                        v.eq_ignore_ascii_case("true")
+                                            || v.eq_ignore_ascii_case("locked")
+                                    }),
+                                state_tag: mq.then_some(before..after),
+                                seg_state: if mq { attr(&e, "status") } else { None },
+                                mq,
                                 ..Unit::default()
                             });
                         }
@@ -421,12 +459,18 @@ impl Xliff12 {
                 return Err(Error(format!("segment {} is locked", ed.id)));
             }
             let body = serialize(&ed.target);
-            // XLIFF 2 keeps the state on <segment>, not on <target>.
+            // XLIFF 2 keeps the state on <segment>, MQXLIFF on <trans-unit mq:status>.
             // Always rewritten on edit: changed text invalidates any earlier review, so a stale subState goes too.
             if let Some(st) = &seg.state_tag {
-                let (state, sub) = state2_value(ed.state);
-                let tag = set_attr(&self.bytes[st.clone()], "state", Some(state));
-                patches.push((st.clone(), set_attr(&tag, "subState", sub)));
+                let tag = &self.bytes[st.clone()];
+                let new = if self.format == Format::MqXliff {
+                    // ponytail: assumes the "mq" prefix memoQ always uses.
+                    set_attr(tag, "mq:status", Some(mq_status_value(ed.state)))
+                } else {
+                    let (state, sub) = state2_value(ed.state);
+                    set_attr(&set_attr(tag, "state", Some(state)), "subState", sub)
+                };
+                patches.push((st.clone(), new));
             }
             let v2 = seg.state_tag.is_some();
             match &seg.loc {
@@ -665,6 +709,8 @@ struct Unit {
     state_tag: Option<Range<usize>>,
     seg_state: Option<String>,
     sub_state: Option<String>,
+    /// MQXLIFF: state is `mq:status` on the trans-unit start tag (`state_tag`).
+    mq: bool,
 }
 
 impl Unit {
@@ -702,7 +748,10 @@ impl Unit {
         });
         seg.source = source;
         seg.locked = self.locked;
-        if self.state_tag.is_some() {
+        if self.mq {
+            seg.state = mq_status(self.seg_state.as_deref());
+            seg.state_tag = self.state_tag;
+        } else if self.state_tag.is_some() {
             let has_text = seg.target.as_ref().is_some_and(text_of);
             seg.state = state2_from(
                 self.seg_state.as_deref(),

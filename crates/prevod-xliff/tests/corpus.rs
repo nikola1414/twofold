@@ -6,18 +6,21 @@ use prevod_xliff::{Edit, Xliff12};
 
 fn corpus() -> Vec<(PathBuf, Vec<u8>)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic");
-    let mut v: Vec<_> = ["xliff12", "sdlxliff", "xliff2"]
+    let mut v: Vec<_> = ["xliff12", "sdlxliff", "xliff2", "mqxliff"]
         .iter()
         .flat_map(|d| fs::read_dir(root.join(d)).unwrap())
         .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|e| e == "xlf" || e == "sdlxliff"))
+        .filter(|p| {
+            p.extension()
+                .is_some_and(|e| e == "xlf" || e == "sdlxliff" || e == "mqxliff")
+        })
         .map(|p| {
             let b = fs::read(&p).unwrap();
             (p, b)
         })
         .collect();
     v.sort();
-    assert!(v.len() >= 21, "corpus missing");
+    assert!(v.len() >= 24, "corpus missing");
     v
 }
 
@@ -276,4 +279,52 @@ fn xliff2_state_goes_on_segment() {
     assert!(t.contains("<source>New text.</source>"), "{t}");
     assert!(t.contains("<target>X</target>"), "{t}");
     assert!(t.contains(r#"<segment id="s1" state="translated">"#), "{t}");
+}
+
+#[test]
+fn reads_and_writes_mqxliff() {
+    use State::*;
+    use prevod_core::Format;
+    let d = load("mqxliff/01-statuses.mqxliff");
+    assert_eq!(d.format, Format::MqXliff);
+    let st: Vec<_> = d.segments.iter().map(|s| s.state).collect();
+    assert_eq!(
+        st,
+        [New, Draft, Draft, Translated, Confirmed, Rejected, New]
+    );
+
+    let out = d
+        .save(&[Edit {
+            id: "2".into(),
+            target: vec![Run::Text("Neu".into())],
+            state: Draft,
+        }])
+        .unwrap();
+    let t = String::from_utf8(out).unwrap();
+    assert!(
+        t.contains(r#"<trans-unit id="2" mq:status="Editing""#),
+        "{t}"
+    );
+    assert!(
+        t.contains(r#"<target xml:space="preserve">Neu</target>"#),
+        "{t}"
+    );
+
+    let out = d
+        .save(&[Edit {
+            id: "7".into(),
+            target: vec![Run::Text("Neu".into())],
+            state: Translated,
+        }])
+        .unwrap();
+    let t = String::from_utf8(out).unwrap();
+    assert!(
+        t.contains(r#"<trans-unit mq:status="ManuallyConfirmed" id="7""#),
+        "status added when absent: {t}"
+    );
+    assert!(t.contains("<target>Neu</target>"), "{t}");
+
+    let l = load("mqxliff/02-tags-locked.mqxliff");
+    assert!(!l.segments[0].locked && l.segments[1].locked);
+    assert_eq!(load("mqxliff/03-crlf-bom.mqxliff").format, Format::MqXliff);
 }

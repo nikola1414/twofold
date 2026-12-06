@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:mq="MQXliff" version="1.2">
+ <file original="manual.docx" source-language="eng" target-language="ger" datatype="x-docx" mq:id="00000000-0000-0000-0000-000000000003">
+  <body>
+   <trans-unit id="1" mq:status="ManuallyConfirmed" mq:segmentguid="00000000-0000-0000-0000-000000000001">
+    <source xml:space="preserve">Press <bpt id="1" ctype="bold">{}</bpt>Save<ept id="1">{}</ept> <ph id="2">{tab}</ph> now.</source>
+    <target xml:space="preserve">Drücken Sie <bpt id="1" ctype="bold">{}</bpt>Speichern<ept id="1">{}</ept> <ph id="2">{tab}</ph> jetzt.</target>
+   </trans-unit>
+   <trans-unit id="2" mq:status="Reviewer1Confirmed" mq:segmentguid="00000000-0000-0000-0000-000000000002" mq:locked="locked">
+    <source xml:space="preserve">Locked segment.</source>
+    <target xml:space="preserve">Gesperrtes Segment.</target>
+   </trans-unit>
+   <trans-unit id="3" mq:status="Editing" mq:segmentguid="00000000-0000-0000-0000-000000000003">
+    <source xml:space="preserve">Number 1,000.5 here.</source>
+    <target xml:space="preserve">Zahl 1.000,5 hier.</target>
+   </trans-unit>
+  </body>
+ </file>
+</xliff>

@@ -147,6 +147,7 @@ fn inspect(path: &str, json: bool) -> Result<String, String> {
     let (fmt_id, fmt_name) = match doc.format {
         prevod_core::Format::SdlXliff => ("sdlxliff", "SDLXLIFF"),
         prevod_core::Format::Xliff2 => ("xliff-2", "XLIFF 2"),
+        prevod_core::Format::MqXliff => ("mqxliff", "MQXLIFF"),
         _ => ("xliff-1.2", "XLIFF 1.2"),
     };
 

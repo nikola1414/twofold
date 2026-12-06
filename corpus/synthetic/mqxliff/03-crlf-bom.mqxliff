@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns="urn:oasis:names:tc:xliff:document:1.2" xmlns:mq="MQXliff" version="1.2">
+ <file original="manual.docx" source-language="eng" target-language="ger" datatype="x-docx" mq:id="00000000-0000-0000-0000-000000000003">
+  <body>
+   <trans-unit id="1" mq:status="ManuallyConfirmed" mq:segmentguid="00000000-0000-0000-0000-000000000001">
+    <source xml:space="preserve">Windows file.</source>
+    <target xml:space="preserve">Windows-Datei.</target>
+   </trans-unit>
+   <trans-unit id="2" mq:status="NotStarted" mq:segmentguid="00000000-0000-0000-0000-000000000002">
+    <source xml:space="preserve">Empty target.</source>
+    <target xml:space="preserve"></target>
+   </trans-unit>
+  </body>
+ </file>
+</xliff>
