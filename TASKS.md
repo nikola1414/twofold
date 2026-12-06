@@ -60,6 +60,8 @@ Spec: docs/architecture.md 4.4 (TM and fuzzy matching), 4.5 (terminology), 4.6 (
 | M-010 | Docs site plan (mdBook): table of contents, plus drafts of "Privacy FAQ" and "From OmegaT / From Trados / From memoQ" pages, limited to what the plan says v1 does. | marketing/docs-site/ | Done |
 | M-011 | r/rust technical post outline: "Lossless XLIFF round-tripping in Rust" built around architecture 4.3. Numbers as placeholders. Finish only after T-004 is merged; until then outline only. | marketing/posts/rust-lossless-outline.md | Done |
 
+| M-012 | Update README draft and posts with real Phase 1 numbers from PM (44 tests, 25 corpus files, formats); week-2 post draft. | marketing/README-draft.md, marketing/posts/2026-12-13.md | Done |
+
 ## Decision log
 
 - 2026-12-06: Phase 2 coding starts before the Phase 1 gate. The gate needs human reimport testers (owner), and plan.md 11 says prevod-tm keeps its value even if a Phase 1 pivot happens. If reimport testing fails, Phase 1 fixes take priority over any Phase 2 task. Owner may veto. Phase 2 gate items that need humans (OmegaT comparison, "scores feel right" blind review) go to NEEDS-HUMAN.md.

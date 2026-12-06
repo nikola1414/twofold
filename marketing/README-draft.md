@@ -4,7 +4,7 @@ A free, open-source translation workbench for freelance translators. Rust core, 
 
 Prevod opens the bilingual files agencies send (XLIFF, Trados SDLXLIFF, memoQ MQXLIFF), matches against your own translation memory, checks tags and numbers, and returns files that import cleanly back into the agency's tool. An AI agent can help over MCP, but it can only write drafts: you confirm every segment.
 
-> Status: early development, not usable yet. Nothing below is released; this README describes what is being built.
+> Status: early development, not usable for real jobs yet. The file core works and is tested on synthetic files, but returned files have not yet been verified by importing them into real Trados or memoQ. Nothing is released.
 
 [GIF PLACEHOLDER: agent pre-translates -> QA turns green -> export. Add when Phase 3 demo exists.]
 
@@ -14,10 +14,10 @@ Prevod opens the bilingual files agencies send (XLIFF, Trados SDLXLIFF, memoQ MQ
 
 ## Limitations (read this first)
 
-- **Early development, not usable yet.** [WORKING TODAY - from PM, list only features merged to main]
+- **Early development, not usable for real jobs yet.** Working today: reading and writing XLIFF 1.2, XLIFF 2.0/2.1, Trados SDLXLIFF, memoQ MQXLIFF, and building a Trados return package (SDLRPX) from an SDLPPX package; the `prevod inspect` and `prevod qa` (tags and numbers) commands. No editor app, translation memory or AI features yet.
 - **Bilingual files only.** No Word, InDesign or PowerPoint filters of its own. It works with files an agency has already prepared.
 - **No team features.** No shared server, project management or invoicing.
-- **Reimport is the promise, and it will be tested with real Trados and memoQ users, not assumed.** If a file you return does not import cleanly, that is the most important bug we can get. Please report it (template: "my file didn't reimport").
+- **Reimport is the promise, and it is not verified yet.** Byte-level tests pass, but no file has yet been imported into real Trados or memoQ by a tester. Until that happens, do not use Prevod on client work. If a file you return does not import cleanly, that is the most important bug we can get. Please report it (template: "my file didn't reimport").
 
 ## What it is designed to do
 
@@ -35,18 +35,19 @@ Prevod opens the bilingual files agencies send (XLIFF, Trados SDLXLIFF, memoQ MQ
 
 ## Testing
 
-- Tests: [TEST COUNT - from PM]
-- Corpus: [CORPUS SIZE AND FORMATS - from PM]
-- Reimport results from human testers: [REIMPORT RESULTS - not measured yet]
+- 44 automated tests pass (`cargo test --all`, as of 2026-12-06), including property-based round-trip tests.
+- Test corpus: 25 synthetic files across XLIFF 1.2, XLIFF 2, SDLXLIFF and MQXLIFF, plus one SDLPPX package. No client files.
+- Unchanged files are saved back byte-identical, and editing a segment changes only that segment and its status.
+- Reimport into real Trados and memoQ: **not verified yet** (testers being recruited).
 
 ## Supported formats
 
 | Format | Status |
 |---|---|
-| XLIFF 1.2 | [STATUS - from PM] |
-| Trados SDLXLIFF / SDLPPX packages | [STATUS - from PM] |
-| XLIFF 2.x | [STATUS - from PM] |
-| memoQ MQXLIFF | [STATUS - from PM] |
+| XLIFF 1.2 | Reads and writes; reimport not verified |
+| Trados SDLXLIFF; SDLPPX -> SDLRPX | Reads and writes; reimport not verified |
+| XLIFF 2.0 / 2.1 | Reads and writes; reimport not verified |
+| memoQ MQXLIFF (single files) | Reads and writes; reimport not verified |
 
 ## Contributing
 

@@ -13,7 +13,7 @@ Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick 
   - [ ] Decide the public name: keep Prevod, or Prevodnik / TMforge / Xlate Bench.
 - [ ] Ready to publish: marketing/site/index.html (M-003). Wire the form to a provider, replace [email], set the final name in the one NAME constant at the bottom.
 - [ ] Before posting anywhere: read the live rules of the channels marked "verify live" in marketing/channels.md (about 10 min), and ask ProZ moderators where a feedback request may go.
-- [ ] Ready to post: marketing/posts/2026-12-06.md (M-006, week 1 X/Bluesky/LinkedIn drafts). README draft for later: marketing/README-draft.md (M-005).
+- [ ] Ready to post: marketing/posts/2026-12-06.md (week 1 X/Bluesky/LinkedIn drafts, updated with real Phase 1 numbers). README draft for when the repo exists: marketing/README-draft.md. Week-2 post: marketing fills it on 2026-12-13 and it will be listed here then.
 - [ ] Grants (M-007, marketing/grants.md): check nlnet.nl for the next call deadline (expected early Jan 2027) and decide whether to apply; fill [OWNER BACKGROUND] and [AMOUNT].
 - [ ] Draft for later, not to post yet: marketing/posts/rust-lossless-draft.md (M-011 r/rust post). Needs the repo URL; post only after you decide timing.
 - [ ] Phase 2 started before the Phase 1 gate (decision log in TASKS.md). Veto here if you want the team to wait.
