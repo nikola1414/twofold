@@ -1,5 +1,6 @@
 //! Translation memory (architecture 4.4): TMX 1.4b import and export, SQLite storage.
 
+use std::collections::{BTreeSet, HashMap};
 use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 
@@ -74,6 +75,24 @@ pub fn normalize(rt: &RichText) -> String {
     out.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// Distinct character trigrams of a normalized string, padded with a space at each end.
+pub fn trigrams(norm: &str) -> BTreeSet<String> {
+    let chars: Vec<char> = format!(" {norm} ").chars().collect();
+    chars.windows(3).map(|w| w.iter().collect()).collect()
+}
+
+/// How many candidates retrieval returns by default (architecture 4.4).
+pub const CANDIDATES: usize = 50;
+
+/// A memory entry that shares trigrams with the query.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Candidate {
+    pub id: i64,
+    pub entry: Entry,
+    /// Dice coefficient of the trigram sets, 0.0 to 1.0. For ranking only; T-017 scores.
+    pub overlap: f64,
+}
+
 const SCHEMA: &str = "
 CREATE TABLE IF NOT EXISTS tu (
     id INTEGER PRIMARY KEY,
@@ -86,7 +105,81 @@ CREATE TABLE IF NOT EXISTS tu (
     domain TEXT,
     date TEXT
 );
-CREATE INDEX IF NOT EXISTS tu_langs ON tu (src_lang, tgt_lang);";
+CREATE INDEX IF NOT EXISTS tu_langs ON tu (src_lang, tgt_lang);
+-- Inverted index: per language pair and trigram of the normalized source, the ids of the
+-- entries containing it, as little-endian u32s in ascending order. One import may add
+-- several rows for the same key (one per flush); a lookup reads them all.
+CREATE TABLE IF NOT EXISTS post (
+    pair TEXT NOT NULL,
+    gram INTEGER NOT NULL,
+    n INTEGER NOT NULL,
+    ids BLOB NOT NULL
+);
+CREATE INDEX IF NOT EXISTS post_key ON post (pair, gram);";
+
+/// Index key of a language pair: lowercase, so `en-US` and `en-us` are the same memory.
+fn pair_key(src_lang: &str, tgt_lang: &str) -> String {
+    format!("{}|{}", src_lang.to_lowercase(), tgt_lang.to_lowercase())
+}
+
+/// The trigrams of `trigrams()` as sorted, distinct integer keys (three 21-bit code points).
+fn gram_keys(norm: &str) -> Vec<i64> {
+    let chars: Vec<char> = std::iter::once(' ')
+        .chain(norm.chars())
+        .chain(std::iter::once(' '))
+        .collect();
+    let mut keys: Vec<i64> = chars
+        .windows(3)
+        .map(|w| ((w[0] as i64) << 42) | ((w[1] as i64) << 21) | w[2] as i64)
+        .collect();
+    keys.sort_unstable();
+    keys.dedup();
+    keys
+}
+
+/// Shared elements of two sorted, distinct key lists.
+fn shared(a: &[i64], b: &[i64]) -> usize {
+    let (mut i, mut j, mut n) = (0, 0, 0);
+    while i < a.len() && j < b.len() {
+        match a[i].cmp(&b[j]) {
+            std::cmp::Ordering::Less => i += 1,
+            std::cmp::Ordering::Greater => j += 1,
+            std::cmp::Ordering::Equal => {
+                n += 1;
+                i += 1;
+                j += 1;
+            }
+        }
+    }
+    n
+}
+
+/// Postings buffered during an import before they are written as blobs.
+type Postings = HashMap<String, HashMap<i64, Vec<u32>>>;
+
+fn flush(tx: &rusqlite::Transaction, buf: &mut Postings) -> Result<(), Error> {
+    let mut ins =
+        tx.prepare_cached("INSERT INTO post (pair, gram, n, ids) VALUES (?1, ?2, ?3, ?4)")?;
+    for (pair, grams) in buf.drain() {
+        for (gram, ids) in grams {
+            let blob: Vec<u8> = ids.iter().flat_map(|i| i.to_le_bytes()).collect();
+            ins.execute(params![pair, gram, ids.len() as i64, blob])?;
+        }
+    }
+    Ok(())
+}
+
+/// Flush the postings buffer after this many buffered ids (4 bytes each).
+const FLUSH_IDS: usize = 4_000_000;
+// ponytail: fixed knobs tuned on a synthetic 100k memory (p50 3.4 ms, near-match recall 200/200);
+// at 1M recall is 199/200 but p50 is 31 ms against the 15 ms target. Tune or move to tantivy
+// (architecture 4.4) with the real bench/ corpus in T-021.
+/// A lookup reads the rarest trigrams of the query, at least `MIN_GRAMS` of them, then
+/// more only while fewer than `POSTINGS_BUDGET` ids have been read.
+const MIN_GRAMS: usize = 10;
+const POSTINGS_BUDGET: i64 = 40_000;
+/// How many of the best trigram-count hits are reranked by exact overlap, per wanted result.
+const POOL_PER_RESULT: usize = 4;
 
 /// What one TMX import did. Skipped units are counted, never dropped silently.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -173,16 +266,122 @@ impl Tm {
                 "INSERT INTO tu (src_lang, tgt_lang, source, target, norm, client, domain, date)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
             )?;
-            read_tmx(r, |e| {
+            let mut buf = Postings::new();
+            let mut buffered = 0;
+            let n = read_tmx(r, |e| {
                 let norm = normalize(&e.source_runs()?);
                 ins.execute(params![
                     e.src_lang, e.tgt_lang, e.source, e.target, norm, e.client, e.domain, e.date
                 ])?;
+                let id = u32::try_from(tx.last_insert_rowid())
+                    .map_err(|_| Error("memory full: more than 4 billion entries".into()))?;
+                let grams = buf.entry(pair_key(&e.src_lang, &e.tgt_lang)).or_default();
+                for g in gram_keys(&norm) {
+                    grams.entry(g).or_default().push(id);
+                    buffered += 1;
+                }
+                if buffered >= FLUSH_IDS {
+                    flush(&tx, &mut buf)?;
+                    buffered = 0;
+                }
                 Ok(())
-            })?
+            })?;
+            flush(&tx, &mut buf)?;
+            n
         };
         tx.commit()?;
         Ok(n)
+    }
+
+    /// Up to `limit` entries for this language pair whose normalized source shares
+    /// the most trigrams with `source`, best first.
+    pub fn candidates(
+        &self,
+        source: &RichText,
+        src_lang: &str,
+        tgt_lang: &str,
+        limit: usize,
+    ) -> Result<Vec<Candidate>, Error> {
+        let keys = gram_keys(&normalize(source));
+        if keys.is_empty() || limit == 0 {
+            return Ok(Vec::new());
+        }
+        let pair = pair_key(src_lang, tgt_lang);
+
+        // Document frequency of each query trigram in this language pair.
+        let marks: Vec<String> = (2..2 + keys.len()).map(|i| format!("?{i}")).collect();
+        let sql = format!(
+            "SELECT gram, sum(n) FROM post WHERE pair = ?1 AND gram IN ({}) GROUP BY gram",
+            marks.join(",")
+        );
+        let mut args: Vec<rusqlite::types::Value> = vec![pair.clone().into()];
+        args.extend(keys.iter().map(|&k| k.into()));
+        let mut df: Vec<(i64, i64)> = self
+            .conn
+            .prepare(&sql)?
+            .query_map(rusqlite::params_from_iter(args), |r| {
+                Ok((r.get(1)?, r.get(0)?))
+            })?
+            .collect::<Result<_, _>>()?;
+        // Rarest first, within the budget (always at least one): common trigrams such as
+        // " th" say little and cost the most.
+        df.sort();
+        let mut counts: HashMap<u32, u32> = HashMap::new();
+        let mut read = 0;
+        let mut st = self
+            .conn
+            .prepare_cached("SELECT ids FROM post WHERE pair = ?1 AND gram = ?2")?;
+        for (used, (n, gram)) in df.into_iter().enumerate() {
+            if used >= MIN_GRAMS && read + n > POSTINGS_BUDGET {
+                break;
+            }
+            read += n;
+            let mut rows = st.query(params![pair, gram])?;
+            while let Some(r) = rows.next()? {
+                let blob: Vec<u8> = r.get(0)?;
+                for id in blob.as_chunks::<4>().0 {
+                    *counts.entry(u32::from_le_bytes(*id)).or_default() += 1;
+                }
+            }
+        }
+
+        // Rerank the best hits by exact trigram overlap (Dice).
+        let mut pool: Vec<(u32, u32)> = counts.into_iter().collect();
+        let keep = (limit * POOL_PER_RESULT).min(pool.len());
+        if keep < pool.len() {
+            pool.select_nth_unstable_by(keep, |a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+            pool.truncate(keep);
+        }
+        let mut st = self.conn.prepare_cached(
+            "SELECT src_lang, tgt_lang, source, target, client, domain, date, norm FROM tu WHERE id = ?1",
+        )?;
+        let mut out = Vec::with_capacity(pool.len());
+        for (id, _) in pool {
+            let (entry, norm) = st.query_row([id], |r| {
+                Ok((
+                    Entry {
+                        src_lang: r.get(0)?,
+                        tgt_lang: r.get(1)?,
+                        source: r.get(2)?,
+                        target: r.get(3)?,
+                        client: r.get(4)?,
+                        domain: r.get(5)?,
+                        date: r.get(6)?,
+                    },
+                    r.get::<_, String>(7)?,
+                ))
+            })?;
+            let grams = gram_keys(&norm);
+            let overlap = 2.0 * shared(&grams, &keys) as f64 / (grams.len() + keys.len()) as f64;
+            out.push(Candidate {
+                id: id.into(),
+                entry,
+                overlap,
+            });
+        }
+        out.sort_by(|a, b| b.overlap.total_cmp(&a.overlap).then(a.id.cmp(&b.id)));
+        out.truncate(limit);
+        Ok(out)
     }
 
     /// Writes the whole memory as TMX 1.4b, one `<tu>` per entry.
