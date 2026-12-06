@@ -17,9 +17,11 @@ Only the owner of a task changes its status (PM may change any).
 | T-006 | prevod-qa crate with tag mismatch/order (blocker) and number mismatch (incl. 1,000.5 vs 1.000,5). Pure functions `check(segment, ctx) -> Vec<Issue>`. CLI `prevod qa <file> [--json]`. | Unit tests per check | Done |
 | T-007 | SDLXLIFF support in prevod-xliff (`mrk mtype="seg"`, sdl:seg confirmation levels mapped to State). Synthetic SDLXLIFF corpus files. | Byte-identical round trip + edit-one-span test on SDLXLIFF corpus | Done |
 | T-008 | prevod-pkg: SDLPPX unzip, SDLRPX build (only changed files replaced, zip entries otherwise preserved). Timestamped backup before any write (architecture 7.7). | Round-trip test on a synthetic package | Done |
-| T-009 | XLIFF 2.x support | Round-trip tests | In progress |
-| T-010 | MQXLIFF support | Round-trip tests | Ready |
+| T-009 | XLIFF 2.x support | Round-trip tests | Done |
+| T-010 | MQXLIFF support | Round-trip tests | In review |
 | T-011 | proptest round-trip of random tagged text; `cargo fuzz` targets for each parser (fuzz target code only; running it is optional). Parsers must never panic on malformed input. | proptest green | Ready |
+| T-013 | prevod-qa: map 3-letter ISO 639-2 codes used by memoQ (ger/deu, fre/fra, srp, hrv, ita, spa, por, rus, pol, ces/cze, nld/dut, ...) to the 2-letter decimal-separator list. | Unit test: "ger" behaves like "de" | Ready |
+| T-014 | Status write mapping per the 2026-12-06 decision-log entry "A human confirm is the translator's confirmation": all four formats write only translator-level statuses. Applies to merged SDLXLIFF/XLIFF 1.2 code and T-009/T-010. | Test per format: confirm writes the translator-level status; no reviewer-level status string can ever be written | In progress |
 | T-012 | Copy marketing/github/ drafts (ISSUE_TEMPLATE, CONTRIBUTING.md) into `.github/` and repo root. Low priority: do after T-006. | Files in place, YAML valid | Ready |
 
 ## Marketing (owner: marketing)
@@ -44,6 +46,9 @@ Only the owner of a task changes its status (PM may change any).
 | M-011 | r/rust technical post outline: "Lossless XLIFF round-tripping in Rust" built around architecture 4.3. Numbers as placeholders. Finish only after T-004 is merged; until then outline only. | marketing/posts/rust-lossless-outline.md | Done |
 
 ## Decision log
+
+- 2026-12-06: A human "confirm" in Prevod is the TRANSLATOR's confirmation, never a reviewer's sign-off. On write, State::Confirmed and State::Translated both map to the translator-level status of each format: SDLXLIFF conf="Translated", MQXLIFF mq:status="ManuallyConfirmed", XLIFF 1.2 state="translated", XLIFF 2 state="translated". Prevod never writes reviewer-level statuses (ApprovedTranslation, ApprovedSignOff, Reviewer1/2Confirmed, Proofread, final, signed-off). Reading is unchanged (reviewer-level reads as Confirmed and stays untouched unless edited). Reason: writing reviewer statuses would tell the agency that work was reviewed when it was not. Fixed in T-014.
+- 2026-12-06: Editing the target text of a segment always rewrites its status to the translator level, even if the Prevod state is unchanged (e.g. XLIFF 2 "reviewed" becomes "translated", foreign subState dropped). Changed text invalidates a previous review.
 
 - 2026-12-06: prevod-pkg uses the `zip` crate (default-features off, deflate only). Unchanged entries copied raw (byte-for-byte); only changed .sdlxliff entries re-compressed. No hand-rolled zip code. AMENDED (T-008): zip's raw_copy_file rewrote "version needed" on a stored entry (not byte-identical), so `zip` is used for reading only; rebuild() copies original entry and central-directory bytes verbatim and patches only offsets/CRC/sizes, deflate via flate2 + crc32fast (already in the tree). zip64 refused with an error for now.
 
