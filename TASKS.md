@@ -15,9 +15,9 @@ Only the owner of a task changes its status (PM may change any).
 | T-004 | prevod-xliff: XLIFF 1.2 streaming reader (quick-xml) recording byte spans of `<target>`; lossless patch writer per architecture 4.3. Inline tags as opaque runs keeping original bytes. | Test over every corpus file: no-op save is byte-identical; editing one segment changes only that span (plus state attr) | Done |
 | T-005 | CLI `prevod inspect <file>`: formats, languages, segment counts by state, word counts. `--json` flag. | Snapshot tests on corpus | Done |
 | T-006 | prevod-qa crate with tag mismatch/order (blocker) and number mismatch (incl. 1,000.5 vs 1.000,5). Pure functions `check(segment, ctx) -> Vec<Issue>`. CLI `prevod qa <file> [--json]`. | Unit tests per check | Done |
-| T-007 | SDLXLIFF support in prevod-xliff (`mrk mtype="seg"`, sdl:seg confirmation levels mapped to State). Synthetic SDLXLIFF corpus files. | Byte-identical round trip + edit-one-span test on SDLXLIFF corpus | In review |
+| T-007 | SDLXLIFF support in prevod-xliff (`mrk mtype="seg"`, sdl:seg confirmation levels mapped to State). Synthetic SDLXLIFF corpus files. | Byte-identical round trip + edit-one-span test on SDLXLIFF corpus | Done |
 | T-008 | prevod-pkg: SDLPPX unzip, SDLRPX build (only changed files replaced, zip entries otherwise preserved). Timestamped backup before any write (architecture 7.7). | Round-trip test on a synthetic package | In review |
-| T-009 | XLIFF 2.x support | Round-trip tests | Ready |
+| T-009 | XLIFF 2.x support | Round-trip tests | In progress |
 | T-010 | MQXLIFF support | Round-trip tests | Ready |
 | T-011 | proptest round-trip of random tagged text; `cargo fuzz` targets for each parser (fuzz target code only; running it is optional). Parsers must never panic on malformed input. | proptest green | Ready |
 | T-012 | Copy marketing/github/ drafts (ISSUE_TEMPLATE, CONTRIBUTING.md) into `.github/` and repo root. Low priority: do after T-006. | Files in place, YAML valid | Ready |
