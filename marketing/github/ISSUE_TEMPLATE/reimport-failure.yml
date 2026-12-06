@@ -1,0 +1,32 @@
+name: My file didn't reimport
+description: A file saved by Prevod did not import cleanly into Trados, memoQ or another tool. This is our highest-priority bug type.
+labels: [reimport, priority]
+body:
+  - type: markdown
+    attributes:
+      value: Your original file should still be in the backup folder Prevod made before saving. Never attach client or confidential files.
+  - type: input
+    id: version
+    attributes: { label: Prevod version }
+    validations: { required: true }
+  - type: input
+    id: format
+    attributes: { label: File type, placeholder: "SDLXLIFF / SDLPPX package / MQXLIFF / XLIFF 1.2 / XLIFF 2.x" }
+    validations: { required: true }
+  - type: input
+    id: target
+    attributes: { label: Tool and version you imported into, placeholder: "e.g. Trados Studio 2024 SR1, memoQ 11" }
+    validations: { required: true }
+  - type: textarea
+    id: error
+    attributes: { label: Exact error message or screenshot }
+    validations: { required: true }
+  - type: textarea
+    id: edits
+    attributes: { label: What did you do in Prevod before saving? (segments edited, AI drafts, confirmations) }
+  - type: checkboxes
+    id: sample
+    attributes:
+      label: Sample
+      options:
+        - label: I can share a non-confidential file that reproduces this (we will contact you).

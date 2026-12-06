@@ -1,0 +1,22 @@
+name: Bug report
+description: Something does not work as expected.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for reporting. Never attach client or confidential files.
+  - type: input
+    id: version
+    attributes: { label: Version, placeholder: "output of prevod --version" }
+    validations: { required: true }
+  - type: dropdown
+    id: os
+    attributes: { label: Operating system, options: [Windows, macOS, Linux] }
+    validations: { required: true }
+  - type: textarea
+    id: what
+    attributes: { label: What happened, description: Steps to reproduce, what you expected, what you got. }
+    validations: { required: true }
+  - type: textarea
+    id: logs
+    attributes: { label: Error output, render: text }

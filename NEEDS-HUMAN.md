@@ -14,6 +14,7 @@ Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick 
 - [ ] Ready to publish: marketing/site/index.html (M-003). Wire the form to a provider, replace [email], set the final name in the one NAME constant at the bottom.
 - [ ] Before posting anywhere: read the live rules of the channels marked "verify live" in marketing/channels.md (about 10 min), and ask ProZ moderators where a feedback request may go.
 - [ ] Ready to post: marketing/posts/2026-12-06.md (M-006, week 1 X/Bluesky/LinkedIn drafts). README draft for later: marketing/README-draft.md (M-005).
+- [ ] Grants (M-007, marketing/grants.md): check nlnet.nl for the next call deadline (expected early Jan 2027) and decide whether to apply; fill [OWNER BACKGROUND] and [AMOUNT].
 - [ ] Create the GitHub org/repo (e.g. `prevod-app`) and tell the PM the URL when you want code pushed.
 
 ## Done
