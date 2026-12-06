@@ -1,0 +1,33 @@
+[package]
+name = "prevod-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+prevod-core = { path = "../crates/prevod-core" }
+prevod-xliff = { path = "../crates/prevod-xliff" }
+prevod-pkg = { path = "../crates/prevod-pkg" }
+
+# Kept out of the main workspace: fuzzing needs nightly and cargo-fuzz.
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "xliff_parse"
+path = "fuzz_targets/xliff_parse.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "pkg_rebuild"
+path = "fuzz_targets/pkg_rebuild.rs"
+test = false
+doc = false
+bench = false

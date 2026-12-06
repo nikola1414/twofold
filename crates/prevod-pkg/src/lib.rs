@@ -177,7 +177,7 @@ pub fn rebuild(src: &[u8], changed: &HashMap<String, Vec<u8>>) -> Result<Vec<u8>
                 let crc = crc32fast::hash(content);
                 let csize = u32::try_from(packed.len())?;
                 let usize_ = u32::try_from(content.len())?;
-                let mut header = src[local..data].to_vec();
+                let mut header = src.get(local..data).ok_or("truncated zip")?.to_vec();
                 // Same field layout from offset 6 (local) and 8 (central): flags, method, time, date, crc, sizes.
                 for (buf, base) in [(&mut header, 6), (&mut rec, 8)] {
                     let flags = u16_at(buf, base)? & !FLAG_DESCRIPTOR;

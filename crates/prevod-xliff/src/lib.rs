@@ -245,6 +245,7 @@ impl Xliff12 {
         let (mut src_lang, mut tgt_lang) = (None, None);
         let mut format = Format::Xliff12;
         let mut mq_prefix = None;
+        let mut saw_root = false;
         {
             // quick-xml skips a BOM and counts positions after it; count from the BOM ourselves.
             let off = if bytes.starts_with(b"\xEF\xBB\xBF") {
@@ -267,7 +268,8 @@ impl Xliff12 {
                 let in_defs = top == Some("seg-defs");
                 let is_start = matches!(ev, Event::Start(_));
                 match ev {
-                    Event::Eof => break,
+                    Event::Eof if stack.is_empty() => break,
+                    Event::Eof => return Err(Error("unexpected end of file".into())),
                     Event::Start(e)
                         if in_unit
                             && matches!(
@@ -333,6 +335,7 @@ impl Xliff12 {
                     }
                     Event::Start(e) => {
                         let name = e.local_name().as_ref().to_string();
+                        saw_root |= stack.is_empty() && name == "xliff";
                         if name == "xliff"
                             && e.attributes()
                                 .flatten()
@@ -422,6 +425,9 @@ impl Xliff12 {
                     _ => {}
                 }
             }
+        }
+        if !saw_root {
+            return Err(Error("not an XLIFF file (no <xliff> root)".into()));
         }
         Ok(Xliff12 {
             bytes,

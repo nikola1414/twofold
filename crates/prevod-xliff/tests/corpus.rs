@@ -142,8 +142,14 @@ fn malformed_input_is_an_error_not_a_panic() {
         b"<a></b>",
         b"\xff\xfe",
         b"",
+        b"<other/>",
+        b"<xliff version=\"1.2\"><file><body>",
     ] {
-        let _ = Xliff12::parse(bad.to_vec());
+        assert!(
+            Xliff12::parse(bad.to_vec()).is_err(),
+            "{:?}",
+            String::from_utf8_lossy(bad)
+        );
     }
 }
 
