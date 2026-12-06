@@ -3,3 +3,7 @@ name = "prevod-xliff"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+
+[dependencies]
+prevod-core = { path = "../prevod-core" }
+quick-xml = "0.42"
