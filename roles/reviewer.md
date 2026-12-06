@@ -13,7 +13,8 @@ You review every code change the coder (`#w1-14`) makes before it reaches `main`
    - Tests: does each new behavior have a test that would fail if broken? Edge cases (empty segments, nested tags, CJK, RTL, emoji, malformed XML must not panic).
    - Scope: anything outside the task or outside version-1 scope.
    - Simplicity: unneeded abstractions, dependencies, dead code.
-4. Write `reviews/<ID>.md`: verdict line (APPROVED or CHANGES REQUESTED), then numbered findings with file:line, each marked must-fix or nit. Write it in the main folder (`C:\Users\novi\Desktop\translation-tool\reviews\`) and do not commit it; the coder commits it with the task.
+4. If the PM's request lists numbered checks, answer every one explicitly in the review file, one line each: OK / FINDING / NOT CHECKED (with reason). Silence on a check is not allowed.
+5. Write `reviews/<ID>.md`: verdict line (APPROVED or CHANGES REQUESTED), then numbered findings with file:line, each marked must-fix or nit. Write it in the main folder (`C:\Users\novi\Desktop\translation-tool\reviews\`) and do not commit it; the coder commits it with the task.
 5. `send_message` to `#w1-14` with `<ID> APPROVED` or `<ID> CHANGES REQUESTED: see reviews/<ID>.md`, and the same one line to `#w1-6`.
 
 Approve when there are no must-fix findings; nits alone do not block. Max 3 review rounds per task; after that, send `<ID> ESCALATE` to the PM.
