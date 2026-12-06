@@ -36,7 +36,7 @@ fn editing_each_segment_changes_only_its_spans() {
         let doc = Xliff12::parse(bytes.clone()).unwrap();
         // Every segment in small files; a sample in the large one.
         let step = (doc.segments.len() / 50).max(1);
-        for seg in doc.segments.iter().step_by(step) {
+        for seg in doc.segments.iter().step_by(step).filter(|s| !s.locked) {
             let mut target = seg.source.clone();
             match target.last_mut() {
                 Some(Run::Text(t)) => t.push_str(" & <edited>"),
@@ -183,4 +183,22 @@ fn sdl_state_new_removes_conf() {
     let text = String::from_utf8(out).unwrap();
     assert!(text.contains(r#"<sdl:seg id="2" />"#), "{text}");
     assert!(text.contains(r#"<mrk mtype="seg" mid="2"></mrk>"#));
+}
+
+#[test]
+fn locked_segments_cannot_be_edited() {
+    for name in ["05-locked.xlf", "03-tags-locked.sdlxliff"] {
+        let d = load(name);
+        let locked: Vec<_> = d.segments.iter().filter(|s| s.locked).collect();
+        assert!(!locked.is_empty(), "{name}");
+        for s in locked {
+            let edit = [Edit {
+                id: s.id.clone(),
+                target: vec![],
+                state: State::Draft,
+            }];
+            assert!(d.save(&edit).is_err(), "{name} {}", s.id);
+            assert!(d.patches(&edit).is_err(), "{name} {}", s.id);
+        }
+    }
 }

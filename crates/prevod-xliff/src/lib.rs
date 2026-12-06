@@ -348,6 +348,9 @@ impl Xliff12 {
                 .iter()
                 .find(|s| s.id == ed.id)
                 .ok_or(Error(format!("no segment {}", ed.id)))?;
+            if seg.locked {
+                return Err(Error(format!("segment {} is locked", ed.id)));
+            }
             let body = serialize(&ed.target);
             match &seg.loc {
                 TargetLoc::Element {
