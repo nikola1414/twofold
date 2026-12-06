@@ -23,3 +23,15 @@ marks everything `-text` so git never rewrites line endings or BOMs.
 | 13-entities-cdata.xlf | Named and numeric entities, CDATA, XML comment between units |
 
 All other files use LF line endings and no BOM.
+
+## sdlxliff/
+
+Regenerate with `python corpus/gen/gen_sdlxliff.py`. Hand-written to the public
+SDLXLIFF shape (`seg-source`, `mrk mtype="seg"`, `sdl:seg-defs`); no Trados output.
+
+| File | Covers |
+|---|---|
+| 01-conf-levels.sdlxliff | No conf (new), Draft, Translated, ApprovedTranslation, ApprovedSignOff, RejectedTranslation; percent/origin attrs |
+| 02-multi-segment.sdlxliff | One trans-unit with three segments, one empty self-closing target mrk, locale numbers |
+| 03-tags-locked.sdlxliff | Segment mrks nested inside `<g>`, inline `<x/>`/`<g>`, `locked="true"`, `sdl:seg` with `sdl:value` children |
+| 04-crlf-bom.sdlxliff | CRLF line endings and UTF-8 BOM |

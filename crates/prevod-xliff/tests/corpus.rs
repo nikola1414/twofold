@@ -5,18 +5,19 @@ use prevod_core::{Run, State};
 use prevod_xliff::{Edit, Xliff12};
 
 fn corpus() -> Vec<(PathBuf, Vec<u8>)> {
-    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic/xliff12");
-    let mut v: Vec<_> = fs::read_dir(dir)
-        .unwrap()
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic");
+    let mut v: Vec<_> = ["xliff12", "sdlxliff"]
+        .iter()
+        .flat_map(|d| fs::read_dir(root.join(d)).unwrap())
         .map(|e| e.unwrap().path())
-        .filter(|p| p.extension().is_some_and(|e| e == "xlf"))
+        .filter(|p| p.extension().is_some_and(|e| e == "xlf" || e == "sdlxliff"))
         .map(|p| {
             let b = fs::read(&p).unwrap();
             (p, b)
         })
         .collect();
     v.sort();
-    assert!(v.len() >= 10, "corpus missing");
+    assert!(v.len() >= 14, "corpus missing");
     v
 }
 
@@ -30,7 +31,7 @@ fn noop_save_is_byte_identical() {
 }
 
 #[test]
-fn editing_each_segment_changes_only_its_span() {
+fn editing_each_segment_changes_only_its_spans() {
     for (path, bytes) in corpus() {
         let doc = Xliff12::parse(bytes.clone()).unwrap();
         // Every segment in small files; a sample in the large one.
@@ -41,49 +42,53 @@ fn editing_each_segment_changes_only_its_span() {
                 Some(Run::Text(t)) => t.push_str(" & <edited>"),
                 _ => target.push(Run::Text(" & <edited>".into())),
             }
-            let out = doc
-                .save(&[Edit {
-                    id: seg.id.clone(),
-                    target: target.clone(),
-                    state: State::Draft,
-                }])
-                .unwrap();
-            let span = seg.target_span();
-            let tail = bytes.len() - span.end;
-            assert_eq!(
-                out[..span.start],
-                bytes[..span.start],
-                "{path:?} {}",
-                seg.id
-            );
-            assert_eq!(
-                out[out.len() - tail..],
-                bytes[span.end..],
-                "{path:?} {}",
-                seg.id
-            );
-
-            let re = Xliff12::parse(out.clone()).unwrap_or_else(|e| {
-                panic!(
-                    "{path:?} {}: {e:?}
-{}",
-                    seg.id,
-                    String::from_utf8_lossy(
-                        &out[span.start.saturating_sub(40)..(span.end + 120).min(out.len())]
-                    )
-                )
-            });
-            let s = re.segments.iter().find(|s| s.id == seg.id).unwrap();
-            assert_eq!(s.target.as_ref(), Some(&target), "{path:?} {}", seg.id);
-            assert_eq!(s.state, State::Draft);
+            let edit = [Edit {
+                id: seg.id.clone(),
+                target: target.clone(),
+                state: State::Draft,
+            }];
+            // save() copies everything outside the patch ranges, so checking the
+            // ranges proves no other byte can change.
+            let spans = seg.target_spans();
+            for (range, _) in doc.patches(&edit).unwrap() {
+                assert!(
+                    spans
+                        .iter()
+                        .any(|s| s.start <= range.start && range.end <= s.end),
+                    "{path:?} {}: patch {range:?} outside {spans:?}",
+                    seg.id
+                );
+            }
+            let out = doc.save(&edit).unwrap();
+            let re = Xliff12::parse(out)
+                .unwrap_or_else(|e| panic!("{path:?} {}: reparse failed: {e:?}", seg.id));
             assert_eq!(re.segments.len(), doc.segments.len());
+            for (old, new) in doc.segments.iter().zip(&re.segments) {
+                if old.id == seg.id {
+                    assert_eq!(new.target.as_ref(), Some(&target), "{path:?} {}", seg.id);
+                    assert_eq!(new.state, State::Draft);
+                } else {
+                    assert_eq!(
+                        (&old.target, old.state),
+                        (&new.target, new.state),
+                        "{path:?} {} changed",
+                        old.id
+                    );
+                }
+            }
         }
     }
 }
 
 fn load(name: &str) -> Xliff12 {
+    let dir = if name.ends_with(".sdlxliff") {
+        "sdlxliff"
+    } else {
+        "xliff12"
+    };
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../../corpus/synthetic/xliff12")
+        .join("../../corpus/synthetic")
+        .join(dir)
         .join(name);
     Xliff12::parse(fs::read(p).unwrap()).unwrap()
 }
@@ -136,4 +141,46 @@ fn malformed_input_is_an_error_not_a_panic() {
     ] {
         let _ = Xliff12::parse(bad.to_vec());
     }
+}
+
+#[test]
+fn reads_sdlxliff() {
+    use prevod_core::Format;
+    let c = load("01-conf-levels.sdlxliff");
+    assert_eq!(c.format, Format::SdlXliff);
+    let states: Vec<_> = c.segments.iter().map(|s| s.state).collect();
+    use State::*;
+    assert_eq!(
+        states,
+        [New, Draft, Translated, Confirmed, Confirmed, Rejected]
+    );
+    assert_eq!(load("01-basic.xlf").format, Format::Xliff12);
+
+    let m = load("02-multi-segment.sdlxliff");
+    let ids: Vec<_> = m.segments.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["1", "2", "3"]);
+    assert_eq!(m.segments[1].target, Some(vec![]));
+    assert_eq!(
+        m.segments[0].source,
+        vec![Run::Text("First sentence. ".into())]
+    );
+
+    let t = load("03-tags-locked.sdlxliff");
+    assert!(!t.segments[0].locked && t.segments[1].locked);
+    assert_eq!(t.segments[0].source.len(), 7, "{:?}", t.segments[0].source);
+}
+
+#[test]
+fn sdl_state_new_removes_conf() {
+    let d = load("01-conf-levels.sdlxliff");
+    let out = d
+        .save(&[Edit {
+            id: "2".into(),
+            target: vec![],
+            state: State::New,
+        }])
+        .unwrap();
+    let text = String::from_utf8(out).unwrap();
+    assert!(text.contains(r#"<sdl:seg id="2" />"#), "{text}");
+    assert!(text.contains(r#"<mrk mtype="seg" mid="2"></mrk>"#));
 }

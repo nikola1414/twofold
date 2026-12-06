@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<xliff xmlns:sdl="http://sdl.com/FileTypes/SdlXliff/1.0" version="1.2" sdl:version="1.0" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+<file original="C:\work\doc.docx" datatype="x-sdlfilterframework2" source-language="en-US" target-language="de-DE">
+<header><file-info xmlns="http://sdl.com/FileTypes/SdlXliff/1.0"><value key="SDL:FileId">00000000-0000-0000-0000-000000000001</value></file-info></header>
+<body>
+<trans-unit id="u1">
+<source><g id="7">Click <x id="1"/> <g id="2">here</g>.</g></source>
+<seg-source><g id="7"><mrk mtype="seg" mid="1">Click <x id="1"/> <g id="2">here</g>.</mrk></g></seg-source>
+<target><g id="7"><mrk mtype="seg" mid="1">Klicken Sie <x id="1"/> <g id="2">hier</g>.</mrk></g></target>
+<sdl:seg-defs><sdl:seg id="1" conf="Translated" /></sdl:seg-defs>
+</trans-unit>
+<trans-unit id="u2">
+<source>Locked segment.</source>
+<seg-source><mrk mtype="seg" mid="2">Locked segment.</mrk></seg-source>
+<target><mrk mtype="seg" mid="2">Gesperrt.</mrk></target>
+<sdl:seg-defs><sdl:seg id="2" locked="true" conf="ApprovedSignOff" /></sdl:seg-defs>
+</trans-unit>
+<trans-unit id="u3">
+<source>Has history.</source>
+<seg-source><mrk mtype="seg" mid="3">Has history.</mrk></seg-source>
+<target><mrk mtype="seg" mid="3">Mit Verlauf.</mrk></target>
+<sdl:seg-defs><sdl:seg id="3" conf="Translated"><sdl:value key="created_by">tester</sdl:value><sdl:value key="modified_on">01/02/2026 10:00:00</sdl:value></sdl:seg></sdl:seg-defs>
+</trans-unit>
+</body>
+</file>
+</xliff>

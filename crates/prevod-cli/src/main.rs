@@ -144,6 +144,10 @@ fn inspect(path: &str, json: bool) -> Result<String, String> {
     let src = doc.src_lang.as_deref().unwrap_or("?");
     let tgt = doc.tgt_lang.as_deref().unwrap_or("?");
     let locked = doc.segments.iter().filter(|s| s.locked).count();
+    let (fmt_id, fmt_name) = match doc.format {
+        prevod_core::Format::SdlXliff => ("sdlxliff", "SDLXLIFF"),
+        _ => ("xliff-1.2", "XLIFF 1.2"),
+    };
 
     if json {
         let states: Vec<String> = STATES
@@ -157,7 +161,7 @@ fn inspect(path: &str, json: bool) -> Result<String, String> {
             })
             .collect();
         return Ok(format!(
-            "{{\"file\": {}, \"format\": \"xliff-1.2\", \"source_language\": {}, \"target_language\": {}, \"segments\": {}, \"words\": {}, \"locked\": {}, \"states\": {{{}}}}}",
+            "{{\"file\": {}, \"format\": \"{fmt_id}\", \"source_language\": {}, \"target_language\": {}, \"segments\": {}, \"words\": {}, \"locked\": {}, \"states\": {{{}}}}}",
             json_str(path),
             json_str(src),
             json_str(tgt),
@@ -168,7 +172,7 @@ fn inspect(path: &str, json: bool) -> Result<String, String> {
         ));
     }
     let mut out = format!(
-        "file:      {path}\nformat:    XLIFF 1.2\nlanguages: {src} -> {tgt}\nsegments:  {} ({} words, {locked} locked)\n",
+        "file:      {path}\nformat:    {fmt_name}\nlanguages: {src} -> {tgt}\nsegments:  {} ({} words, {locked} locked)\n",
         doc.segments.len(),
         total_words
     );
