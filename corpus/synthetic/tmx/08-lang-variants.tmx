@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4">
+ <header creationtool="gen_tmx.py" creationtoolversion="1" segtype="sentence" o-tmf="synthetic" adminlang="en-US" srclang="en-US" datatype="plaintext"/>
+ <body>
+  <tu>
+   <tuv xml:lang="en-GB"><seg>Colour settings.</seg></tuv>
+   <tuv xml:lang="de-DE"><seg>Farbeinstellungen.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="en"><seg>Plain English tag.</seg></tuv>
+   <tuv xml:lang="fr-FR"><seg>Balise anglaise simple.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="de-DE"><seg>Kein Englisch.</seg></tuv>
+   <tuv xml:lang="fr-FR"><seg>Pas d'anglais.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="en-US"><seg>Source only.</seg></tuv>
+  </tu>
+  <tu>
+   <tuv xml:lang="EN-us"><seg>Case differs.</seg></tuv>
+   <tuv xml:lang="de-DE"><seg>Andere Schreibung.</seg></tuv>
+  </tu>
+ </body>
+</tmx>

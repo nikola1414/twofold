@@ -55,6 +55,13 @@ FILES = {
         tu([("en-GB", "Windows file with BOM."), ("sr-Latn-RS", "Windows fajl sa BOM.")]),
         tu([("en-GB", "Second   entry\twith  spaces."), ("sr-Latn-RS", "Drugi unos.")]),
     ], srclang="en-GB", nl="\r\n", bom=True),
+    "08-lang-variants.tmx": doc([
+        tu([("en-GB", "Colour settings."), ("de-DE", "Farbeinstellungen.")]),
+        tu([("en", "Plain English tag."), ("fr-FR", "Balise anglaise simple.")]),
+        tu([("de-DE", "Kein Englisch."), ("fr-FR", "Pas d'anglais.")]),
+        tu([("en-US", "Source only.")]),
+        tu([("EN-us", "Case differs."), ("de-DE", "Andere Schreibung.")]),
+    ], srclang="en-US"),
 }
 
 OUT.mkdir(parents=True, exist_ok=True)

@@ -88,6 +88,17 @@ CREATE TABLE IF NOT EXISTS tu (
 );
 CREATE INDEX IF NOT EXISTS tu_langs ON tu (src_lang, tgt_lang);";
 
+/// What one TMX import did. Skipped units are counted, never dropped silently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Import {
+    /// Entries stored (one per source/target pair).
+    pub added: usize,
+    /// `<tu>`s with no tuv in the source language (not even the same primary subtag).
+    pub skipped_no_source: usize,
+    /// `<tu>`s with a source but no target tuv.
+    pub skipped_no_target: usize,
+}
+
 pub struct Tm {
     conn: Connection,
 }
@@ -154,8 +165,8 @@ impl Tm {
     }
 
     /// Streams a TMX file into the memory. All or nothing: on error nothing is stored.
-    /// Returns the number of entries added (one per source/target pair).
-    pub fn import_tmx<R: BufRead>(&mut self, r: R) -> Result<usize, Error> {
+    /// Returns what was added and what was skipped.
+    pub fn import_tmx<R: BufRead>(&mut self, r: R) -> Result<Import, Error> {
         let tx = self.conn.transaction()?;
         let n = {
             let mut ins = tx.prepare(
@@ -233,11 +244,11 @@ struct Tu {
     tuvs: Vec<(String, String)>,
 }
 
-/// Streaming TMX reader: calls `sink` for each source/target pair, returns how many.
+/// Streaming TMX reader: calls `sink` for each source/target pair, returns the counts.
 fn read_tmx<R: BufRead>(
     mut r: R,
     mut sink: impl FnMut(Entry) -> Result<(), Error>,
-) -> Result<usize, Error> {
+) -> Result<Import, Error> {
     // ponytail: UTF-8 only; add a UTF-16 decoding reader when a real TMX needs it (Trados can export UTF-16).
     let head = r.fill_buf()?;
     if head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) {
@@ -247,7 +258,7 @@ fn read_tmx<R: BufRead>(
     }
     let mut rd = Reader::from_reader(r);
     let mut buf = Vec::new();
-    let mut count = 0;
+    let mut report = Import::default();
     let mut depth = 0usize;
     let mut saw_root = false;
     let mut srclang: Option<String> = None;
@@ -365,13 +376,26 @@ fn read_tmx<R: BufRead>(
                     }
                     "tu" => {
                         let Some(t) = tu.take() else { continue };
-                        // Source is the tuv in the header's srclang, else the first one.
+                        // Source: the tuv in the header's srclang, else one with the same
+                        // primary subtag (en-GB for en-US), else (srclang *all*) the first one.
                         let src = match &srclang {
-                            Some(l) => t.tuvs.iter().position(|(tl, _)| tl.eq_ignore_ascii_case(l)),
+                            Some(l) => t
+                                .tuvs
+                                .iter()
+                                .position(|(tl, _)| tl.eq_ignore_ascii_case(l))
+                                .or_else(|| {
+                                    t.tuvs.iter().position(|(tl, _)| {
+                                        primary(tl).eq_ignore_ascii_case(primary(l))
+                                    })
+                                }),
                             None => (!t.tuvs.is_empty()).then_some(0),
                         };
-                        let Some(src) = src else { continue };
+                        let Some(src) = src else {
+                            report.skipped_no_source += 1;
+                            continue;
+                        };
                         let (src_lang, source) = &t.tuvs[src];
+                        let before = report.added;
                         for (i, (tgt_lang, target)) in t.tuvs.iter().enumerate() {
                             if i == src || tgt_lang.eq_ignore_ascii_case(src_lang) {
                                 continue;
@@ -385,7 +409,10 @@ fn read_tmx<R: BufRead>(
                                 domain: t.domain.clone(),
                                 date: t.date.clone(),
                             })?;
-                            count += 1;
+                            report.added += 1;
+                        }
+                        if report.added == before {
+                            report.skipped_no_target += 1;
                         }
                     }
                     _ => {}
@@ -397,5 +424,10 @@ fn read_tmx<R: BufRead>(
     if !saw_root {
         return Err(Error("not a TMX file (no <tmx> root)".into()));
     }
-    Ok(count)
+    Ok(report)
+}
+
+/// Primary language subtag: `en` of `en-US`.
+fn primary(lang: &str) -> &str {
+    lang.split(['-', '_']).next().unwrap_or(lang)
 }

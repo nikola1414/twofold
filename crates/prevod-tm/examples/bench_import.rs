@@ -18,6 +18,6 @@ fn main() {
     x += "</body></tmx>\n";
     let mut tm = prevod_tm::Tm::in_memory().unwrap();
     let t = Instant::now();
-    let added = tm.import_tmx(x.as_bytes()).unwrap();
+    let added = tm.import_tmx(x.as_bytes()).unwrap().added;
     println!("{added} entries in {:?}", t.elapsed());
 }

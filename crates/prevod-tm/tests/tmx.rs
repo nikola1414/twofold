@@ -2,14 +2,15 @@ use std::fs;
 use std::path::PathBuf;
 
 use prevod_core::{Run, TagKind};
-use prevod_tm::{Entry, Tm, normalize};
+use prevod_tm::{Entry, Import, Tm, normalize};
 use proptest::prelude::*;
 
-const FILES: [(&str, usize); 4] = [
+const FILES: [(&str, usize); 5] = [
     ("01-basic.tmx", 4),
     ("02-tags.tmx", 5),
     ("03-multilang.tmx", 3),
     ("04-crlf-bom.tmx", 2),
+    ("08-lang-variants.tmx", 3),
 ];
 
 fn corpus(name: &str) -> Vec<u8> {
@@ -31,7 +32,7 @@ fn import(name: &str) -> Tm {
 fn imports_every_corpus_file() {
     for (name, n) in FILES {
         let mut tm = Tm::in_memory().unwrap();
-        assert_eq!(tm.import_tmx(&corpus(name)[..]).unwrap(), n, "{name}");
+        assert_eq!(tm.import_tmx(&corpus(name)[..]).unwrap().added, n, "{name}");
         assert_eq!(tm.len().unwrap(), n, "{name}");
     }
 }
@@ -79,6 +80,53 @@ fn reads_entries_and_metadata() {
 
     let b = import("04-crlf-bom.tmx").entries().unwrap();
     assert_eq!(b[0].tgt_lang, "sr-Latn-RS");
+}
+
+#[test]
+fn skipped_units_are_counted_never_silent() {
+    let mut tm = Tm::in_memory().unwrap();
+    let r = tm.import_tmx(&corpus("01-basic.tmx")[..]).unwrap();
+    assert_eq!(
+        r,
+        Import {
+            added: 4,
+            skipped_no_source: 0,
+            skipped_no_target: 1
+        }
+    );
+
+    // Header en-US: en-GB and en match by primary subtag, EN-us exactly; de+fr has no
+    // English at all; en-US alone has no target.
+    let mut tm = Tm::in_memory().unwrap();
+    let r = tm.import_tmx(&corpus("08-lang-variants.tmx")[..]).unwrap();
+    assert_eq!(
+        r,
+        Import {
+            added: 3,
+            skipped_no_source: 1,
+            skipped_no_target: 1
+        }
+    );
+    let pairs: Vec<_> = tm
+        .entries()
+        .unwrap()
+        .into_iter()
+        .map(|e| (e.src_lang, e.tgt_lang))
+        .collect();
+    let want = [("en-GB", "de-DE"), ("en", "fr-FR"), ("EN-us", "de-DE")];
+    assert_eq!(pairs, want.map(|(a, b)| (a.to_string(), b.to_string())));
+
+    // srclang="*all*": the first tuv is the source, nothing is skipped.
+    let mut tm = Tm::in_memory().unwrap();
+    let r = tm.import_tmx(&corpus("03-multilang.tmx")[..]).unwrap();
+    assert_eq!(
+        r,
+        Import {
+            added: 3,
+            skipped_no_source: 0,
+            skipped_no_target: 0
+        }
+    );
 }
 
 #[test]

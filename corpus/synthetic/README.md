@@ -77,3 +77,4 @@ Regenerate with `python corpus/gen/gen_tmx.py`. Hand-written TMX 1.4b.
 | 02-tags.tmx | `bpt`/`ept`, `ph` (with nested `sub`), `it`, CJK and emoji, CDATA |
 | 03-multilang.tmx | `srclang="*all*"`, three languages in one unit |
 | 04-crlf-bom.tmx | CRLF line endings, UTF-8 BOM, script subtag (`sr-Latn-RS`), extra whitespace |
+| 08-lang-variants.tmx | Header `en-US` with tuvs `en-GB`, `en`, `EN-us`; a unit with no English (skipped, counted); a unit with no target (skipped, counted) |
