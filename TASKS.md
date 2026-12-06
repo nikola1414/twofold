@@ -45,6 +45,8 @@ Only the owner of a task changes its status (PM may change any).
 
 ## Decision log
 
+- 2026-12-06: prevod-pkg uses the `zip` crate (default-features off, deflate only). Unchanged entries copied raw (byte-for-byte); only changed .sdlxliff entries re-compressed. No hand-rolled zip code.
+
 - 2026-12-06: memoQ in v1 = single .mqxliff files only (T-010). memoQ handoff packages (.mqout/.mqback) are not scheduled; reconsider when reimport testers report they need them. Docs must say "MQXLIFF files", not "memoQ packages".
 
 - 2026-12-06: Existing XLIFF/SDLXLIFF MCP servers found (M-004). Positioning changes from "first agent-native tool" to "local workbench with TM, QA and clean reimport". No "first" claims anywhere. No Show HN before a downloadable v0.1.
