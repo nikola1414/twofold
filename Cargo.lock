@@ -13,6 +13,7 @@ name = "prevod-cli"
 version = "0.1.0"
 dependencies = [
  "prevod-core",
+ "prevod-qa",
  "prevod-xliff",
  "unicode-segmentation",
 ]
@@ -20,6 +21,13 @@ dependencies = [
 [[package]]
 name = "prevod-core"
 version = "0.1.0"
+
+[[package]]
+name = "prevod-qa"
+version = "0.1.0"
+dependencies = [
+ "prevod-core",
+]
 
 [[package]]
 name = "prevod-xliff"

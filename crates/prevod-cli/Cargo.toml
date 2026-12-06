@@ -11,4 +11,5 @@ path = "src/main.rs"
 [dependencies]
 prevod-core = { path = "../prevod-core" }
 prevod-xliff = { path = "../prevod-xliff" }
+prevod-qa = { path = "../prevod-qa" }
 unicode-segmentation = "1"

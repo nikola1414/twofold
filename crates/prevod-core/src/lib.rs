@@ -12,7 +12,7 @@ pub enum Format {
     MqXliff,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum TagKind {
     Open,
     Close,
