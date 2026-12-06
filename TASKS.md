@@ -16,7 +16,7 @@ Only the owner of a task changes its status (PM may change any).
 | T-005 | CLI `prevod inspect <file>`: formats, languages, segment counts by state, word counts. `--json` flag. | Snapshot tests on corpus | Done |
 | T-006 | prevod-qa crate with tag mismatch/order (blocker) and number mismatch (incl. 1,000.5 vs 1.000,5). Pure functions `check(segment, ctx) -> Vec<Issue>`. CLI `prevod qa <file> [--json]`. | Unit tests per check | Done |
 | T-007 | SDLXLIFF support in prevod-xliff (`mrk mtype="seg"`, sdl:seg confirmation levels mapped to State). Synthetic SDLXLIFF corpus files. | Byte-identical round trip + edit-one-span test on SDLXLIFF corpus | In review |
-| T-008 | prevod-pkg: SDLPPX unzip, SDLRPX build (only changed files replaced, zip entries otherwise preserved). Timestamped backup before any write (architecture 7.7). | Round-trip test on a synthetic package | Ready |
+| T-008 | prevod-pkg: SDLPPX unzip, SDLRPX build (only changed files replaced, zip entries otherwise preserved). Timestamped backup before any write (architecture 7.7). | Round-trip test on a synthetic package | In review |
 | T-009 | XLIFF 2.x support | Round-trip tests | Ready |
 | T-010 | MQXLIFF support | Round-trip tests | Ready |
 | T-011 | proptest round-trip of random tagged text; `cargo fuzz` targets for each parser (fuzz target code only; running it is optional). Parsers must never panic on malformed input. | proptest green | Ready |
@@ -45,7 +45,7 @@ Only the owner of a task changes its status (PM may change any).
 
 ## Decision log
 
-- 2026-12-06: prevod-pkg uses the `zip` crate (default-features off, deflate only). Unchanged entries copied raw (byte-for-byte); only changed .sdlxliff entries re-compressed. No hand-rolled zip code.
+- 2026-12-06: prevod-pkg uses the `zip` crate (default-features off, deflate only). Unchanged entries copied raw (byte-for-byte); only changed .sdlxliff entries re-compressed. No hand-rolled zip code. AMENDED (T-008): zip's raw_copy_file rewrote "version needed" on a stored entry (not byte-identical), so `zip` is used for reading only; rebuild() copies original entry and central-directory bytes verbatim and patches only offsets/CRC/sizes, deflate via flate2 + crc32fast (already in the tree). zip64 refused with an error for now.
 
 - 2026-12-06: memoQ in v1 = single .mqxliff files only (T-010). memoQ handoff packages (.mqout/.mqback) are not scheduled; reconsider when reimport testers report they need them. Docs must say "MQXLIFF files", not "memoQ packages".
 
