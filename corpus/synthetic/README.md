@@ -77,4 +77,6 @@ Regenerate with `python corpus/gen/gen_tmx.py`. Hand-written TMX 1.4b.
 | 02-tags.tmx | `bpt`/`ept`, `ph` (with nested `sub`), `it`, CJK and emoji, CDATA |
 | 03-multilang.tmx | `srclang="*all*"`, three languages in one unit |
 | 04-crlf-bom.tmx | CRLF line endings, UTF-8 BOM, script subtag (`sr-Latn-RS`), extra whitespace |
+| 05-utf16le-bom.tmx, 06-utf16be-bom.tmx | Same content as 02-tags.tmx in UTF-16 LE / BE with BOM, `encoding="UTF-16"`, CRLF (as Trados exports) |
+| 07-utf16le-nobom.tmx | UTF-16 LE without BOM, detected from the declaration |
 | 08-lang-variants.tmx | Header `en-US` with tuvs `en-GB`, `en`, `EN-us`; a unit with no English (skipped, counted); a unit with no target (skipped, counted) |

@@ -1,6 +1,6 @@
 //! Translation memory (architecture 4.4): TMX 1.4b import and export, SQLite storage.
 
-use std::io::{BufRead, Write};
+use std::io::{self, BufRead, Read, Write};
 use std::path::Path;
 
 use prevod_core::{RichText, Run};
@@ -244,18 +244,100 @@ struct Tu {
     tuvs: Vec<(String, String)>,
 }
 
+/// Decodes a UTF-16 stream to UTF-8 chunk by chunk, so a large file is never held twice.
+struct Utf16<R> {
+    inner: R,
+    big_endian: bool,
+    /// Raw bytes not decoded yet: an odd byte or a high surrogate split across chunks.
+    rest: Vec<u8>,
+    out: Vec<u8>,
+    pos: usize,
+}
+
+impl<R: Read> Read for Utf16<R> {
+    fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+        while self.pos == self.out.len() {
+            self.out.clear();
+            self.pos = 0;
+            let mut chunk = [0u8; 16 * 1024];
+            let n = self.inner.read(&mut chunk)?;
+            if n == 0 {
+                if self.rest.is_empty() {
+                    return Ok(0);
+                }
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidData,
+                    "truncated UTF-16",
+                ));
+            }
+            self.rest.extend_from_slice(&chunk[..n]);
+            let mut units: Vec<u16> = self
+                .rest
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|&b| {
+                    if self.big_endian {
+                        u16::from_be_bytes(b)
+                    } else {
+                        u16::from_le_bytes(b)
+                    }
+                })
+                .collect();
+            let mut keep = self.rest.len() % 2;
+            if units.last().is_some_and(|u| (0xD800..0xDC00).contains(u)) {
+                units.pop();
+                keep += 2;
+            }
+            self.rest.drain(..self.rest.len() - keep);
+            for c in char::decode_utf16(units) {
+                let c = c.map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
+                self.out
+                    .extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
+            }
+        }
+        let n = buf.len().min(self.out.len() - self.pos);
+        buf[..n].copy_from_slice(&self.out[self.pos..self.pos + n]);
+        self.pos += n;
+        Ok(n)
+    }
+}
+
 /// Streaming TMX reader: calls `sink` for each source/target pair, returns the counts.
+/// UTF-16 (LE or BE) is detected by its BOM, or without one by the `<?` of the declaration.
 fn read_tmx<R: BufRead>(
     mut r: R,
+    sink: impl FnMut(Entry) -> Result<(), Error>,
+) -> Result<Import, Error> {
+    // Read the first 4 bytes for real: fill_buf may return fewer.
+    let mut head = Vec::with_capacity(4);
+    (&mut r).take(4).read_to_end(&mut head)?;
+    let utf16 = match head.as_slice() {
+        [0xFF, 0xFE, ..] => Some((false, 2)),
+        [0xFE, 0xFF, ..] => Some((true, 2)),
+        [b'<', 0, b'?', 0, ..] => Some((false, 0)),
+        [0, b'<', 0, b'?', ..] => Some((true, 0)),
+        _ => None,
+    };
+    match utf16 {
+        Some((big_endian, bom)) => {
+            let dec = Utf16 {
+                inner: io::Cursor::new(head.split_off(bom)).chain(r),
+                big_endian,
+                rest: Vec::new(),
+                out: Vec::new(),
+                pos: 0,
+            };
+            parse_tmx(io::BufReader::new(dec), sink)
+        }
+        None => parse_tmx(io::Cursor::new(head).chain(r), sink),
+    }
+}
+
+fn parse_tmx<R: BufRead>(
+    r: R,
     mut sink: impl FnMut(Entry) -> Result<(), Error>,
 ) -> Result<Import, Error> {
-    // ponytail: UTF-8 only; add a UTF-16 decoding reader when a real TMX needs it (Trados can export UTF-16).
-    let head = r.fill_buf()?;
-    if head.starts_with(&[0xFF, 0xFE]) || head.starts_with(&[0xFE, 0xFF]) {
-        return Err(Error(
-            "UTF-16 TMX is not supported yet; save the file as UTF-8".into(),
-        ));
-    }
     let mut rd = Reader::from_reader(r);
     let mut buf = Vec::new();
     let mut report = Import::default();

@@ -67,4 +67,14 @@ FILES = {
 OUT.mkdir(parents=True, exist_ok=True)
 for name, text in FILES.items():
     (OUT / name).write_bytes(text.encode("utf-8"))
-print(f"wrote {len(FILES)} files to {OUT}")
+
+# Trados exports UTF-16. Same content as 02-tags.tmx (CJK and emoji: surrogate pairs), CRLF.
+utf16 = FILES["02-tags.tmx"].replace('encoding="UTF-8"', 'encoding="UTF-16"').replace("\n", "\r\n")
+ENCODED = {
+    "05-utf16le-bom.tmx": ("﻿" + utf16).encode("utf-16-le"),
+    "06-utf16be-bom.tmx": ("﻿" + utf16).encode("utf-16-be"),
+    "07-utf16le-nobom.tmx": utf16.encode("utf-16-le"),
+}
+for name, data in ENCODED.items():
+    (OUT / name).write_bytes(data)
+print(f"wrote {len(FILES) + len(ENCODED)} files to {OUT}")

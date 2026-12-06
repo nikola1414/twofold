@@ -249,7 +249,7 @@ proptest! {
 
     #[test]
     fn damaged_tmx_never_panics(
-        file in prop::sample::select(vec!["01-basic.tmx", "02-tags.tmx", "03-multilang.tmx"]),
+        file in prop::sample::select(vec!["01-basic.tmx", "02-tags.tmx", "03-multilang.tmx", "05-utf16le-bom.tmx", "06-utf16be-bom.tmx"]),
         edits in prop::collection::vec((any::<prop::sample::Index>(), any::<u8>(), 0u8..3), 1..6),
     ) {
         let mut bytes = corpus(file);
@@ -271,5 +271,39 @@ proptest! {
             let mut out = Vec::new();
             tm.export_tmx(&mut out).unwrap();
         }
+    }
+}
+
+#[test]
+fn utf16_le_and_be_read_like_utf8() {
+    let want = import("02-tags.tmx").entries().unwrap();
+    for name in [
+        "05-utf16le-bom.tmx",
+        "06-utf16be-bom.tmx",
+        "07-utf16le-nobom.tmx",
+    ] {
+        let got = import(name).entries().unwrap();
+        // The UTF-16 files use CRLF; seg content has no line breaks, so entries match exactly.
+        assert_eq!(got, want, "{name}");
+    }
+    // Tiny reads: every chunk boundary, including inside a surrogate pair.
+    let bytes = corpus("06-utf16be-bom.tmx");
+    let one = std::io::BufReader::with_capacity(1, &bytes[..]);
+    let mut tm = Tm::in_memory().unwrap();
+    tm.import_tmx(one).unwrap();
+    assert_eq!(tm.entries().unwrap(), want);
+}
+
+#[test]
+fn broken_utf16_is_an_error() {
+    let mut odd = corpus("05-utf16le-bom.tmx");
+    odd.push(b'x');
+    // Lone high surrogate D83D inside the body.
+    let mut lone = corpus("05-utf16le-bom.tmx");
+    let at = lone.len() - 40;
+    lone[at..at + 2].copy_from_slice(&[0x3D, 0xD8]);
+    lone[at + 2..at + 4].copy_from_slice(&[b'a', 0]);
+    for bad in [odd, lone, b"\xff\xfe<\0t\0".to_vec(), b"\xfe\xff".to_vec()] {
+        assert!(Tm::in_memory().unwrap().import_tmx(&bad[..]).is_err());
     }
 }
