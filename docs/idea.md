@@ -22,7 +22,7 @@ Prevod is a fast, local-first, cross-platform translation workbench (a "CAT tool
 - The AI-first tools are Python: **Supervertaler** (PyQt, about 470 MB Windows download, mostly a bridge into Trados) and **Folith** (long documents, no XLIFF, no MCP, fuzzy matching still on its roadmap).
 - Translators already want agents in the loop. A Supervertaler user built an MCP bridge so Claude can work inside a Trados project. That is the bolt-on pattern, and it means the demand is real.
 - Enterprise translation platforms (Smartling, Lokalise, DeepL) ship MCP servers, but none of them serves the **freelancer's desktop**.
-- **No Rust translation-tool core and no agent-native desktop translation tool exists** (checked December 2026).
+- **No Rust translation-tool core and no agent-native desktop translation tool exists** (checked December 2026). Correction (M-004, 2026-12-06): small XLIFF/SDLXLIFF MCP servers do exist (xliff-mcp-server, mcp-server-sdlxliff; see marketing/channels.md). They are file utilities, not a desktop workbench with TM, QA and lossless return. Never claim "first".
 - Rust really helps here: fuzzy matching against a memory of 1–5 million segments is real computation, and translators feel the lag in Java and Python tools.
 
 ---

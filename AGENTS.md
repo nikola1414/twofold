@@ -46,3 +46,4 @@ Message types:
 6. Never commit customer or confidential translation data. Corpus files are synthetic or explicitly public.
 7. When blocked on the human, add an entry to NEEDS-HUMAN.md, tell the PM, then move to your next task. Do not wait idle.
 8. Keep TASKS.md status of your own tasks current.
+9. Folders: the coder works in its own worktree `C:\Users\novi\Desktop\translation-tool-coder`; the reviewer tests in `C:\Users\novi\Desktop\prevod-review`; the main folder `translation-tool` stays on `main` and holds docs, TASKS.md, NEEDS-HUMAN.md, marketing/, reviews/. Never switch branches in the main folder. So: the coder stages only code paths (`git add crates corpus Cargo.toml Cargo.lock .github LICENSE`), never `git add -A`. Reviewer stages only `reviews/`. Marketing never commits. TASKS.md, NEEDS-HUMAN.md, docs/, roles/ and marketing/ are committed only by the PM, on main.

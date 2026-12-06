@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prevod - a free, open-source translation workbench</title>
+<meta name="description" content="A free, open-source translation tool for freelance translators. Opens agency XLIFF, Trados and memoQ files, uses your own translation memory, runs locally. In development.">
+<style>
+  :root { --ink:#1d1f21; --muted:#5b6168; --line:#e3e1dc; --bg:#fbfaf7; --accent:#2b5c8a; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:17px/1.6 Georgia, "Iowan Old Style", serif; color:var(--ink); background:var(--bg); }
+  main { max-width:680px; margin:0 auto; padding:56px 24px 80px; }
+  h1, h2 { font-family:system-ui, -apple-system, "Segoe UI", sans-serif; line-height:1.25; }
+  h1 { font-size:2.1rem; margin:0 0 12px; }
+  h2 { font-size:1.15rem; margin:44px 0 8px; }
+  .status { display:inline-block; font:600 .8rem system-ui, sans-serif; letter-spacing:.04em; text-transform:uppercase; color:var(--accent); margin-bottom:20px; }
+  .lead { font-size:1.15rem; color:var(--muted); }
+  ul { padding-left:1.2em; } li { margin:4px 0; }
+  form { margin-top:16px; display:flex; gap:8px; flex-wrap:wrap; }
+  label { flex-basis:100%; font:600 .95rem system-ui, sans-serif; }
+  input[type=email] { flex:1 1 240px; padding:10px 12px; font-size:1rem; border:1px solid #b9b6ae; border-radius:6px; background:#fff; }
+  button { padding:10px 18px; font:600 1rem system-ui, sans-serif; color:#fff; background:var(--accent); border:0; border-radius:6px; cursor:pointer; }
+  button:hover { background:#21486d; }
+  input:focus-visible, button:focus-visible, a:focus-visible { outline:3px solid #f0b429; outline-offset:2px; }
+  .small { font-size:.9rem; color:var(--muted); }
+  footer { margin-top:56px; padding-top:16px; border-top:1px solid var(--line); }
+  a { color:var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <span class="status">In development. Nothing to download yet.</span>
+  <h1><span data-name>Prevod</span>: a free translation workbench that returns files your agency can import</h1>
+  <p class="lead">I am building a free, open-source translation tool for freelance translators. It opens the bilingual files agencies send, uses your own translation memory, and runs on Mac, Linux and Windows.</p>
+
+  <h2>What it is meant to do</h2>
+  <ul>
+    <li>Open XLIFF, Trados SDLXLIFF and memoQ MQXLIFF files and packages.</li>
+    <li>Return them so they import cleanly back into Trados or memoQ. Only the translations you change are touched; the rest of the file stays exactly as it was.</li>
+    <li>Fuzzy matching from your existing TMX memory, plus checks for tags, numbers and terminology.</li>
+    <li>Optional AI help: an AI can pre-translate from your memory and glossary, but it can only write drafts. You confirm every segment.</li>
+  </ul>
+
+  <h2>Privacy</h2>
+  <ul>
+    <li>Runs on your computer. No account.</li>
+    <li>No tracking or telemetry by default.</li>
+    <li>Your text leaves your machine only if you turn on an AI provider for a project, and you choose which one. Local models (Ollama) work too.</li>
+  </ul>
+
+  <h2>What it will not do at first</h2>
+  <ul>
+    <li>No Word, InDesign or PowerPoint files of its own. It works with the bilingual files agencies already prepare.</li>
+    <li>No team server, project management or invoicing.</li>
+    <li>It is early. There is no release date yet, and I will not promise one.</li>
+  </ul>
+
+  <h2>Get one email when there is something to try</h2>
+  <!-- Owner: point action at your form provider (e.g. Buttondown, Formspree) and set method/field names it expects. -->
+  <form action="#" method="post">
+    <label for="email">Your email</label>
+    <input id="email" name="email" type="email" autocomplete="email" required placeholder="you@example.com">
+    <button type="submit">Notify me</button>
+  </form>
+  <p class="small">Used only to tell you when <span data-name>Prevod</span> is ready to try, and for nothing else. Unsubscribe any time.</p>
+
+  <h2>Can you help?</h2>
+  <p>If you receive Trados, memoQ or XLIFF files from agencies, I would like to hear how you work. If you own a Trados or memoQ license, I am also looking for a few people to test whether returned files import cleanly. Write to <a href="mailto:[email]">[email]</a>.</p>
+
+  <footer class="small">
+    <p><span data-name>Prevod</span> is open source and built in the open. Not affiliated with RWS (Trados) or memoQ; those names are trademarks of their owners.</p>
+  </footer>
+</main>
+<script>
+  // Product name lives here only; swap this one string to rename the page.
+  const NAME = "Prevod";
+  document.querySelectorAll("[data-name]").forEach(el => el.textContent = NAME);
+  document.title = NAME + " - a free, open-source translation workbench";
+</script>
+</body>
+</html>

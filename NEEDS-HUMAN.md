@@ -1,13 +1,19 @@
 # Needs the owner
 
-Agents add items here instead of waiting. Owner: tick `[x]` and write the answer under the item.
+Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick `[x]` and write the answer under the item.
 
 ## Open
 
-- [ ] Phase 0: run the 15 translator interviews (kit: marketing/phase0-outreach.md when ready).
+- [ ] Phase 0: run the 15 translator interviews. Kit READY: marketing/phase0-outreach.md (script, notes template, posts for ProZ, r/TranslationStudies, LinkedIn, Facebook groups, sample-file and reimport-tester requests). Fill in [email]/[link], then post from your own accounts.
 - [ ] Phase 0: collect real non-confidential test packages; drop them in `corpus/real/` (git-ignored by default; tell the PM which may be committed).
 - [ ] Phase 0: recruit 3-5 reimport testers with Trados/memoQ licenses.
-- [ ] Decide on the product name after marketing/name-check.md.
-- [ ] Create the GitHub repo (and tell the PM the URL) when you want code pushed.
+- [ ] Name (M-001, see marketing/name-check.md): "Prevod" is usable as working/crate name but weak as a brand (generic word in Serbian/Croatian/Bosnian, prevod.com taken, GitHub user taken). Before the landing page goes live:
+  - [ ] Search "PREVOD", "Prevodnik", "TMforge" on TMview (https://www.tmdn.org/tmview), classes 9 and 42.
+  - [ ] Check at a registrar whether prevod.app / prevod.dev are free.
+  - [ ] Decide the public name: keep Prevod, or Prevodnik / TMforge / Xlate Bench.
+- [ ] Ready to publish: marketing/site/index.html (M-003). Wire the form to a provider, replace [email], set the final name in the one NAME constant at the bottom.
+- [ ] Before posting anywhere: read the live rules of the channels marked "verify live" in marketing/channels.md (about 10 min), and ask ProZ moderators where a feedback request may go.
+- [ ] Ready to post: marketing/posts/2026-12-06.md (M-006, week 1 X/Bluesky/LinkedIn drafts). README draft for later: marketing/README-draft.md (M-005).
+- [ ] Create the GitHub org/repo (e.g. `prevod-app`) and tell the PM the URL when you want code pushed.
 
 ## Done
