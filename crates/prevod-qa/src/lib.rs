@@ -152,13 +152,21 @@ const COMMA_DECIMAL: &[&str] = &[
     "tr", "uk", "vi",
 ];
 
+/// ISO 639-2 codes (both B and T forms) for the same languages; memoQ writes these ("ger", "fre").
+const COMMA_DECIMAL_3: &[&str] = &[
+    "bul", "bos", "cat", "ces", "cze", "dan", "deu", "ger", "ell", "gre", "spa", "est", "fin",
+    "fra", "fre", "hrv", "hun", "ind", "isl", "ice", "ita", "lit", "lav", "mkd", "mac", "nob",
+    "nld", "dut", "nno", "nor", "pol", "por", "ron", "rum", "rus", "slk", "slo", "slv", "sqi",
+    "alb", "srp", "swe", "tur", "ukr", "vie",
+];
+
 fn decimal_sep(lang: &str) -> char {
     let base = lang
         .split(['-', '_'])
         .next()
         .unwrap_or("")
         .to_ascii_lowercase();
-    if COMMA_DECIMAL.contains(&base.as_str()) {
+    if COMMA_DECIMAL.contains(&base.as_str()) || COMMA_DECIMAL_3.contains(&base.as_str()) {
         ','
     } else {
         '.'
@@ -365,6 +373,24 @@ mod tests {
         );
         assert!(numbers(&vec![t("1.000,5")], &vec![t("1,000.5")], &ctx("de", "en")).is_empty());
         assert!(numbers(&vec![t("v2 and 3")], &vec![t("3 i v2")], &ctx("en", "sr")).is_empty());
+    }
+
+    #[test]
+    fn three_letter_codes_match_two_letter() {
+        for (three, two) in [
+            ("ger", "de"),
+            ("deu", "de"),
+            ("fre", "fr"),
+            ("srp", "sr"),
+            ("eng", "en"),
+            ("jpn", "ja"),
+        ] {
+            assert_eq!(decimal_sep(three), decimal_sep(two), "{three} vs {two}");
+        }
+        assert_eq!(decimal_sep("ger"), ',');
+        assert_eq!(decimal_sep("eng"), '.');
+        // memoQ pair: English source, German target.
+        assert!(numbers(&vec![t("1,000.5")], &vec![t("1.000,5")], &ctx("eng", "ger")).is_empty());
     }
 
     #[test]
