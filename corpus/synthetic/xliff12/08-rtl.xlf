@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+ <file original="doc.txt" source-language="en-US" target-language="ar-SA" datatype="plaintext">
+  <body>
+   <trans-unit id="1">
+    <source>Welcome to version 2.0.</source>
+    <target state="translated">مرحبا بكم في الإصدار 2.0.</target>
+   </trans-unit>
+   <trans-unit id="2">
+    <source>Mixed <g id="1">bidi</g> text.</source>
+    <target state="translated">טקסט <g id="1">bidi</g> מעורב.</target>
+   </trans-unit>
+  </body>
+ </file>
+</xliff>

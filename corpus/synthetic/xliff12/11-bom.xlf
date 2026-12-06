@@ -1,0 +1,11 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+ <file original="doc.txt" source-language="en-US" target-language="sr-RS" datatype="plaintext">
+  <body>
+   <trans-unit id="1">
+    <source>File starts with a BOM.</source>
+    <target state="translated">Fajl pocinje sa BOM.</target>
+   </trans-unit>
+  </body>
+ </file>
+</xliff>

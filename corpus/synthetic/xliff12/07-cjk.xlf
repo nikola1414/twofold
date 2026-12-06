@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+ <file original="doc.txt" source-language="en-US" target-language="ja-JP" datatype="plaintext">
+  <body>
+   <trans-unit id="1">
+    <source>Open the file.</source>
+    <target state="translated">ファイルを開きます。</target>
+   </trans-unit>
+   <trans-unit id="2">
+    <source>Save changes?</source>
+    <target state="translated">保存更改吗？</target>
+   </trans-unit>
+   <trans-unit id="3">
+    <source>Settings</source>
+    <target state="translated">설정</target>
+   </trans-unit>
+  </body>
+ </file>
+</xliff>
