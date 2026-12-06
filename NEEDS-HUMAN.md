@@ -16,6 +16,8 @@ Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick 
 - [ ] Ready to post: marketing/posts/2026-12-06.md (M-006, week 1 X/Bluesky/LinkedIn drafts). README draft for later: marketing/README-draft.md (M-005).
 - [ ] Grants (M-007, marketing/grants.md): check nlnet.nl for the next call deadline (expected early Jan 2027) and decide whether to apply; fill [OWNER BACKGROUND] and [AMOUNT].
 - [ ] Draft for later, not to post yet: marketing/posts/rust-lossless-draft.md (M-011 r/rust post). Needs the repo URL; post only after you decide timing.
+- [ ] Phase 2 started before the Phase 1 gate (decision log in TASKS.md). Veto here if you want the team to wait.
+- [ ] Phase 2 gate, later: install OmegaT for the benchmark comparison, and find 3 translators for a blind review of fuzzy match scores.
 - [ ] Create the GitHub org/repo (e.g. `prevod-app`) and tell the PM the URL when you want code pushed.
 
 ## Done

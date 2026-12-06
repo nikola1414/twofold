@@ -3,7 +3,7 @@
 Status values: Ready, In progress, In review, Done, Blocked.
 Only the owner of a task changes its status (PM may change any).
 
-## Current phase: Phase 1 - Lossless core (Phase 0 runs in parallel, owner-driven)
+## Current phase: Phase 1 code complete, gate waiting on owner's reimport testers. Phase 2 coding in parallel. Phase 0 owner-driven.
 
 ## Code (owner: coder, reviewed by #w1-15)
 
@@ -20,9 +20,24 @@ Only the owner of a task changes its status (PM may change any).
 | T-009 | XLIFF 2.x support | Round-trip tests | Done |
 | T-010 | MQXLIFF support | Round-trip tests | Done |
 | T-011 | proptest round-trip of random tagged text; `cargo fuzz` targets for each parser (fuzz target code only; running it is optional). Parsers must never panic on malformed input. | proptest green | Done |
-| T-013 | prevod-qa: map 3-letter ISO 639-2 codes used by memoQ (ger/deu, fre/fra, srp, hrv, ita, spa, por, rus, pol, ces/cze, nld/dut, ...) to the 2-letter decimal-separator list. | Unit test: "ger" behaves like "de" | In progress |
+| T-013 | prevod-qa: map 3-letter ISO 639-2 codes used by memoQ (ger/deu, fre/fra, srp, hrv, ita, spa, por, rus, pol, ces/cze, nld/dut, ...) to the 2-letter decimal-separator list. | Unit test: "ger" behaves like "de" | In review |
 | T-014 | Status write mapping per the 2026-12-06 decision-log entry "A human confirm is the translator's confirmation": all four formats write only translator-level statuses. Applies to merged SDLXLIFF/XLIFF 1.2 code and T-009/T-010. Also: when adding mq:status, use the memoQ namespace prefix the file declares (or error), never hardcoded "mq:". | Test per format: confirm writes the translator-level status; no reviewer-level status string can ever be written | Done |
-| T-012 | Copy marketing/github/ drafts (ISSUE_TEMPLATE, CONTRIBUTING.md) into `.github/` and repo root. Low priority: do after T-006. | Files in place, YAML valid | Ready |
+| T-012 | Copy marketing/github/ drafts (ISSUE_TEMPLATE, CONTRIBUTING.md) into `.github/` and repo root. Low priority: do after T-006. | Files in place, YAML valid | In review |
+
+### Phase 2 - Memory, glossary, full QA (started before the Phase 1 gate; see decision log)
+
+Spec: docs/architecture.md 4.4 (TM and fuzzy matching), 4.5 (terminology), 4.6 (QA). New crates: prevod-tm, prevod-term.
+
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| T-015 | prevod-tm storage + TMX: streaming TMX 1.4b import (quick-xml) into SQLite (`rusqlite`, bundled feature) with source, target, both languages, metadata (client, domain, date), normalized source (lowercase, numbers and tags as placeholders). TMX export. Inline TMX tags (bpt/ept/ph/it) map to opaque Run::Tag. Synthetic TMX files in `corpus/synthetic/tmx/` (+ generator). | Import->export->import keeps every entry; malformed TMX errors, never panics | Ready |
+| T-016 | prevod-tm retrieval: inverted index of character trigrams over normalized source; top-50 candidates per query. Index stored in SQLite (or alongside); built during import. | Unit tests: exact and near matches are in the top 50; unrelated text is not | Ready |
+| T-017 | prevod-tm scoring: word-level Levenshtein normalized to 0-100; penalties tag diff -1, number diff -1, case/punctuation-only -1; 101% when exact and same context (prev/next source); match bands 101/100/95-99/85-94/75-84, nothing under 75 by default; word diff output. Words via unicode-segmentation, CJK by character. | Table-driven tests for each penalty, band and CJK | Ready |
+| T-018 | CLI: `prevod tm import <file.tmx> --name <tm>`, `prevod tm lookup "<text>" --tm <tm> [--json]`, `prevod tm export`. TM storage location: a per-user data dir (std or `dirs`-style logic, no new crate if avoidable). | CLI tests on synthetic TMX | Ready |
+| T-019 | prevod-term: TBX (v2 and v3 basic) and CSV import; stem-aware lookup with `rust-stemmers`, exact fallback; forbidden terms (TBX administrativeStatus / CSV column). | Tests: stemmed hit ("files" finds "file"), forbidden flag | Ready |
+| T-020 | Full QA set per architecture 4.6 (except spelling): missing/forbidden term (via prevod-term), untranslated, target same as source, double/leading/trailing spaces, end punctuation mismatch, length limit when the file defines one (maxwidth / size-unit), inconsistent translations across the file. `prevod qa` gains `--term <file>`. | Unit test per check; corpus run has no false blockers | Ready |
+| T-021 | bench/: synthetic TM generator (100k / 1M / 5M segments, realistic sentence lengths, fixed seed) and a benchmark binary measuring import time and lookup p50/p95 against the targets in architecture 4.4. Results to `bench/results.md` with machine info. No OmegaT comparison yet (needs owner). | Reproducible numbers for 100k and 1M committed; 5M run documented | Ready |
+| T-022 | Spelling check via `spellbook` with Hunspell dictionaries the user supplies (path setting); no dictionaries committed. | Test with a tiny synthetic .dic/.aff | Ready |
 
 ## Marketing (owner: marketing)
 
@@ -46,6 +61,8 @@ Only the owner of a task changes its status (PM may change any).
 | M-011 | r/rust technical post outline: "Lossless XLIFF round-tripping in Rust" built around architecture 4.3. Numbers as placeholders. Finish only after T-004 is merged; until then outline only. | marketing/posts/rust-lossless-outline.md | Done |
 
 ## Decision log
+
+- 2026-12-06: Phase 2 coding starts before the Phase 1 gate. The gate needs human reimport testers (owner), and plan.md 11 says prevod-tm keeps its value even if a Phase 1 pivot happens. If reimport testing fails, Phase 1 fixes take priority over any Phase 2 task. Owner may veto. Phase 2 gate items that need humans (OmegaT comparison, "scores feel right" blind review) go to NEEDS-HUMAN.md.
 
 - 2026-12-06: A human "confirm" in Prevod is the TRANSLATOR's confirmation, never a reviewer's sign-off. On write, State::Confirmed and State::Translated both map to the translator-level status of each format: SDLXLIFF conf="Translated", MQXLIFF mq:status="ManuallyConfirmed", XLIFF 1.2 state="translated", XLIFF 2 state="translated". Prevod never writes reviewer-level statuses (ApprovedTranslation, ApprovedSignOff, Reviewer1/2Confirmed, Proofread, final, signed-off). Reading is unchanged (reviewer-level reads as Confirmed and stays untouched unless edited). Reason: writing reviewer statuses would tell the agency that work was reviewed when it was not. Fixed in T-014.
 - 2026-12-06: Editing the target text of a segment always rewrites its status to the translator level, even if the Prevod state is unchanged (e.g. XLIFF 2 "reviewed" becomes "translated", foreign subState dropped). Changed text invalidates a previous review.
