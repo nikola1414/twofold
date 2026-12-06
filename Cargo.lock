@@ -11,6 +11,11 @@ checksum = "4566d79b1fa17cb1520b5ec00f8d8865b2121b8e2e27a6ebbac504f45d86eb36"
 [[package]]
 name = "prevod-cli"
 version = "0.1.0"
+dependencies = [
+ "prevod-core",
+ "prevod-xliff",
+ "unicode-segmentation",
+]
 
 [[package]]
 name = "prevod-core"
@@ -32,3 +37,9 @@ checksum = "41b1177fdf999d2321d3fb46ff47159d9c1fb9ad66a4879f8c50a0b504615e9b"
 dependencies = [
  "memchr",
 ]
+
+[[package]]
+name = "unicode-segmentation"
+version = "1.13.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"

@@ -62,6 +62,9 @@ pub struct Edit {
 pub struct Xliff12 {
     bytes: Vec<u8>,
     pub segments: Vec<Segment>,
+    /// Languages of the first `<file>` element.
+    pub src_lang: Option<String>,
+    pub tgt_lang: Option<String>,
 }
 
 fn attr(e: &BytesStart, name: &str) -> Option<String> {
@@ -167,6 +170,7 @@ fn text_of(rt: &RichText) -> bool {
 impl Xliff12 {
     pub fn parse(bytes: Vec<u8>) -> Result<Self, Error> {
         let mut segments = Vec::new();
+        let (mut src_lang, mut tgt_lang) = (None, None);
         {
             // quick-xml skips a BOM and counts positions after it; count from the BOM ourselves.
             let off = if bytes.starts_with(b"\xEF\xBB\xBF") {
@@ -225,6 +229,10 @@ impl Xliff12 {
                         ));
                     }
                     Event::Start(e) => {
+                        if e.local_name().as_ref() == "file" && src_lang.is_none() {
+                            src_lang = attr(&e, "source-language");
+                            tgt_lang = attr(&e, "target-language");
+                        }
                         if e.local_name().as_ref() == "trans-unit" {
                             let locked = attr(&e, "translate").as_deref() == Some("no")
                                 || attr(&e, "locked").as_deref() == Some("true");
@@ -274,7 +282,12 @@ impl Xliff12 {
                 }
             }
         }
-        Ok(Xliff12 { bytes, segments })
+        Ok(Xliff12 {
+            bytes,
+            segments,
+            src_lang,
+            tgt_lang,
+        })
     }
 
     pub fn original(&self) -> &[u8] {

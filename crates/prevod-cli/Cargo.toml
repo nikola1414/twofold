@@ -7,3 +7,8 @@ license.workspace = true
 [[bin]]
 name = "prevod"
 path = "src/main.rs"
+
+[dependencies]
+prevod-core = { path = "../prevod-core" }
+prevod-xliff = { path = "../prevod-xliff" }
+unicode-segmentation = "1"
