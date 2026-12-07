@@ -34,6 +34,10 @@ pub struct Entry {
     pub domain: Option<String>,
     /// TMX date (`YYYYMMDDThhmmssZ`): `changedate`, else `creationdate`.
     pub date: Option<String>,
+    /// Source of the previous and next segment when the entry was stored, from the TMX
+    /// props `x-context-pre` / `x-context-post`. Used for 101% matches.
+    pub context_pre: Option<String>,
+    pub context_post: Option<String>,
 }
 
 impl Entry {
@@ -42,6 +46,19 @@ impl Entry {
     }
     pub fn target_runs(&self) -> Result<RichText, Error> {
         seg_runs(&self.target)
+    }
+
+    /// True when the entry has stored context and every stored side equals the query's
+    /// neighbour (`prev`/`next` source text). Whitespace is collapsed before comparing.
+    pub fn same_context(&self, prev: Option<&str>, next: Option<&str>) -> bool {
+        let norm = |s: &str| s.split_whitespace().collect::<Vec<_>>().join(" ");
+        let side = |stored: &Option<String>, q: Option<&str>| match stored {
+            None => true,
+            Some(c) => q.is_some_and(|q| norm(q) == norm(c)),
+        };
+        (self.context_pre.is_some() || self.context_post.is_some())
+            && side(&self.context_pre, prev)
+            && side(&self.context_post, next)
     }
 }
 
@@ -106,7 +123,9 @@ CREATE TABLE IF NOT EXISTS tu (
     norm TEXT NOT NULL,
     client TEXT,
     domain TEXT,
-    date TEXT
+    date TEXT,
+    ctx_pre TEXT,
+    ctx_post TEXT
 );
 CREATE INDEX IF NOT EXISTS tu_langs ON tu (src_lang, tgt_lang);
 -- Inverted index: per language pair and trigram of the normalized source, the ids of the
@@ -210,6 +229,17 @@ impl Tm {
 
     fn init(conn: Connection) -> Result<Tm, Error> {
         conn.execute_batch(SCHEMA)?;
+        // Memories created before context was stored.
+        let has_ctx: bool = conn.query_row(
+            "SELECT count(*) FROM pragma_table_info('tu') WHERE name = 'ctx_pre'",
+            [],
+            |r| r.get::<_, i64>(0).map(|n| n > 0),
+        )?;
+        if !has_ctx {
+            conn.execute_batch(
+                "ALTER TABLE tu ADD COLUMN ctx_pre TEXT; ALTER TABLE tu ADD COLUMN ctx_post TEXT;",
+            )?;
+        }
         Ok(Tm { conn })
     }
 
@@ -252,7 +282,7 @@ impl Tm {
 
     fn each(&self, mut f: impl FnMut(Entry) -> Result<(), Error>) -> Result<(), Error> {
         let mut st = self.conn.prepare(
-            "SELECT src_lang, tgt_lang, source, target, client, domain, date FROM tu ORDER BY id",
+            "SELECT src_lang, tgt_lang, source, target, client, domain, date, ctx_pre, ctx_post FROM tu ORDER BY id",
         )?;
         let mut rows = st.query([])?;
         while let Some(r) = rows.next()? {
@@ -264,6 +294,8 @@ impl Tm {
                 client: r.get(4)?,
                 domain: r.get(5)?,
                 date: r.get(6)?,
+                context_pre: r.get(7)?,
+                context_post: r.get(8)?,
             })?;
         }
         Ok(())
@@ -275,15 +307,24 @@ impl Tm {
         let tx = self.conn.transaction()?;
         let n = {
             let mut ins = tx.prepare(
-                "INSERT INTO tu (src_lang, tgt_lang, source, target, norm, client, domain, date)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                "INSERT INTO tu (src_lang, tgt_lang, source, target, norm, client, domain, date, ctx_pre, ctx_post)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
             let mut buf = Postings::new();
             let mut buffered = 0;
             let n = read_tmx(r, |e| {
                 let norm = normalize(&e.source_runs()?);
                 ins.execute(params![
-                    e.src_lang, e.tgt_lang, e.source, e.target, norm, e.client, e.domain, e.date
+                    e.src_lang,
+                    e.tgt_lang,
+                    e.source,
+                    e.target,
+                    norm,
+                    e.client,
+                    e.domain,
+                    e.date,
+                    e.context_pre,
+                    e.context_post
                 ])?;
                 let id = u32::try_from(tx.last_insert_rowid())
                     .map_err(|_| Error("memory full: more than 4 billion entries".into()))?;
@@ -365,7 +406,7 @@ impl Tm {
             pool.truncate(keep);
         }
         let mut st = self.conn.prepare_cached(
-            "SELECT src_lang, tgt_lang, source, target, client, domain, date, norm FROM tu WHERE id = ?1",
+            "SELECT src_lang, tgt_lang, source, target, client, domain, date, norm, ctx_pre, ctx_post FROM tu WHERE id = ?1",
         )?;
         let mut out = Vec::with_capacity(pool.len());
         for (id, _) in pool {
@@ -379,6 +420,8 @@ impl Tm {
                         client: r.get(4)?,
                         domain: r.get(5)?,
                         date: r.get(6)?,
+                        context_pre: r.get(8)?,
+                        context_post: r.get(9)?,
                     },
                     r.get::<_, String>(7)?,
                 ))
@@ -420,7 +463,12 @@ impl Tm {
                 Some(d) => writeln!(w, "  <tu creationdate=\"{}\">", escape(d.as_str()))?,
                 None => w.write_all(b"  <tu>\n")?,
             }
-            for (kind, v) in [("x-client", &e.client), ("x-domain", &e.domain)] {
+            for (kind, v) in [
+                ("x-client", &e.client),
+                ("x-domain", &e.domain),
+                ("x-context-pre", &e.context_pre),
+                ("x-context-post", &e.context_post),
+            ] {
                 if let Some(v) = v {
                     writeln!(w, "   <prop type=\"{kind}\">{}</prop>", escape(v.as_str()))?;
                 }
@@ -452,6 +500,8 @@ struct Tu {
     date: Option<String>,
     client: Option<String>,
     domain: Option<String>,
+    context_pre: Option<String>,
+    context_post: Option<String>,
     tuvs: Vec<(String, String)>,
 }
 
@@ -663,6 +713,8 @@ fn parse_tmx<R: BufRead>(
                             match kind.as_str() {
                                 "x-client" | "client" => t.client = Some(v),
                                 "x-domain" | "domain" => t.domain = Some(v),
+                                "x-context-pre" => t.context_pre = Some(v),
+                                "x-context-post" => t.context_post = Some(v),
                                 _ => {}
                             }
                         }
@@ -701,6 +753,8 @@ fn parse_tmx<R: BufRead>(
                                 client: t.client.clone(),
                                 domain: t.domain.clone(),
                                 date: t.date.clone(),
+                                context_pre: t.context_pre.clone(),
+                                context_post: t.context_post.clone(),
                             })?;
                             report.added += 1;
                         }
