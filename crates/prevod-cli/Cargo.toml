@@ -20,3 +20,4 @@ spellbook = "0.4"
 
 [dev-dependencies]
 serde_json = "1"
+prevod-pkg = { path = "../prevod-pkg" }

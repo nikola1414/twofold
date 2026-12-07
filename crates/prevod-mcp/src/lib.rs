@@ -35,7 +35,10 @@ pub struct Config {
 
 struct Open {
     path: PathBuf,
-    doc: Xliff12,
+    /// An SDLPPX package: export writes an SDLRPX.
+    package: bool,
+    /// Each translatable file: its name (package entry or path) and its parsed document.
+    docs: Vec<(String, Xliff12)>,
     project: Project,
     ctx: prevod_qa::Ctx,
     /// Limits from the file, by segment id.
@@ -146,7 +149,7 @@ fn issue_json(id: &str, i: &Issue) -> Value {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct OpenArgs {
-    /// Path of an XLIFF 1.2/2.x, SDLXLIFF or MQXLIFF file.
+    /// Path of an XLIFF 1.2/2.x, SDLXLIFF or MQXLIFF file, or an SDLPPX package.
     pub path: String,
 }
 
@@ -209,7 +212,7 @@ pub struct UndoArgs {
 
 #[derive(Deserialize, schemars::JsonSchema)]
 pub struct ExportArgs {
-    /// Where to write the file. An existing file there is backed up first.
+    /// Where to write the file (an .sdlrpx for a package). An existing file there is backed up first.
     pub dest: String,
     /// Export even with blocking QA issues.
     #[serde(default)]
@@ -241,6 +244,15 @@ fn open_of(st: &mut State_) -> Result<&mut Open, String> {
         .ok_or_else(|| "no project open: call project_open first".to_string())
 }
 
+/// Segment id as agents see it: plain in a single file, `<file number>:<id>` in a package.
+fn seg_id(package: bool, file: usize, id: &str) -> String {
+    if package {
+        format!("{}:{id}", file + 1)
+    } else {
+        id.to_string()
+    }
+}
+
 fn summary(o: &Open) -> Value {
     let segs = o
         .project
@@ -253,8 +265,14 @@ fn summary(o: &Open) -> Value {
         *by_state.entry(state_name(s.state)).or_insert(0) += 1;
     }
     json!({
-        "files": [o.path.display().to_string()],
-        "format": format!("{:?}", o.doc.format),
+        "path": o.path.display().to_string(),
+        "package": o.package,
+        "files": o.docs.iter().enumerate().map(|(i, (name, d))| json!({
+            "file": i + 1,
+            "name": name,
+            "format": format!("{:?}", d.format),
+            "segments": d.segments.len(),
+        })).collect::<Vec<_>>(),
         "source_language": o.ctx.src_lang,
         "target_language": o.ctx.tgt_lang,
         "segments": segs.count(),
@@ -349,50 +367,77 @@ fn pretty(v: Value) -> String {
 #[tool_router]
 impl Server {
     #[tool(
-        description = "Open an XLIFF 1.2/2.x, SDLXLIFF or MQXLIFF file. Returns a summary: languages, segment counts by state. Replaces any open project."
+        description = "Open an XLIFF 1.2/2.x, SDLXLIFF or MQXLIFF file, or a Trados SDLPPX package. Returns a summary: files, languages, segment counts by state. In a package, segment ids are <file number>:<id>. Replaces any open project."
     )]
     fn project_open(&self, Parameters(a): Parameters<OpenArgs>) -> Result<String, String> {
         self.with(|st| {
-            let bytes = std::fs::read(&a.path).map_err(|e| format!("{}: {e}", a.path))?;
-            let doc = Xliff12::parse(bytes).map_err(|e| format!("{}: {}", a.path, e.0))?;
-            let units = doc
-                .segments
-                .iter()
-                .map(|s| prevod_core::Unit {
-                    id: s.id.clone(),
-                    segments: vec![prevod_core::Segment {
-                        id: s.id.clone(),
-                        source: s.source.clone(),
-                        target: s.target.clone().unwrap_or_default(),
-                        state: s.state,
-                        provenance: vec![],
-                        locked: s.locked,
-                    }],
-                    notes: vec![],
-                    context: Default::default(),
-                })
-                .collect();
+            let path = PathBuf::from(&a.path);
+            let package = a.path.to_ascii_lowercase().ends_with(".sdlppx");
+            let mut docs = Vec::new();
+            if package {
+                let mut pkg =
+                    prevod_pkg::Package::open(&path).map_err(|e| format!("{}: {e}", a.path))?;
+                for name in pkg.sdlxliff_names() {
+                    let bytes = pkg.read(&name).map_err(|e| format!("{name}: {e}"))?;
+                    docs.push((
+                        name.clone(),
+                        Xliff12::parse(bytes).map_err(|e| format!("{name}: {}", e.0))?,
+                    ));
+                }
+                if docs.is_empty() {
+                    return Err(format!("{}: no .sdlxliff files in the package", a.path));
+                }
+            } else {
+                let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", a.path))?;
+                docs.push((
+                    a.path.clone(),
+                    Xliff12::parse(bytes).map_err(|e| format!("{}: {}", a.path, e.0))?,
+                ));
+            }
+            let first = &docs[0].1;
             let ctx = prevod_qa::Ctx {
-                src_lang: doc.src_lang.clone().unwrap_or_default(),
-                tgt_lang: doc.tgt_lang.clone().unwrap_or_default(),
+                src_lang: first.src_lang.clone().unwrap_or_default(),
+                tgt_lang: first.tgt_lang.clone().unwrap_or_default(),
                 terms: st.cfg.terms.clone(),
             };
             let mut project = Project::default();
             project.src_lang = ctx.src_lang.clone();
             project.tgt_lang = ctx.tgt_lang.clone();
-            project.files = vec![prevod_core::File {
-                path: a.path.clone(),
-                format: doc.format,
-                units,
-            }];
-            let max_len = doc
-                .segments
-                .iter()
-                .filter_map(|s| Some((s.id.clone(), s.max_len?)))
-                .collect();
+            let mut max_len = BTreeMap::new();
+            for (fi, (name, doc)) in docs.iter().enumerate() {
+                let units = doc
+                    .segments
+                    .iter()
+                    .map(|s| {
+                        let id = seg_id(package, fi, &s.id);
+                        if let Some(m) = s.max_len {
+                            max_len.insert(id.clone(), m);
+                        }
+                        prevod_core::Unit {
+                            id: id.clone(),
+                            segments: vec![prevod_core::Segment {
+                                id,
+                                source: s.source.clone(),
+                                target: s.target.clone().unwrap_or_default(),
+                                state: s.state,
+                                provenance: vec![],
+                                locked: s.locked,
+                            }],
+                            notes: vec![],
+                            context: Default::default(),
+                        }
+                    })
+                    .collect();
+                project.files.push(prevod_core::File {
+                    path: name.clone(),
+                    format: doc.format,
+                    units,
+                });
+            }
             let open = Open {
-                path: PathBuf::from(&a.path),
-                doc,
+                path,
+                package,
+                docs,
                 project,
                 ctx,
                 max_len,
@@ -576,7 +621,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Write the file with all changes to dest. Refuses while blocking QA issues exist unless force is true. An existing file at dest is backed up first."
+        description = "Write the file with all changes to dest; for an SDLPPX package, write the SDLRPX return package (only changed files replaced). Refuses while blocking QA issues exist unless force is true. An existing file at dest is backed up first."
     )]
     fn export(&self, Parameters(a): Parameters<ExportArgs>) -> Result<String, String> {
         self.with(|st| {
@@ -590,35 +635,44 @@ impl Server {
                     "refused: {blockers} blocking QA issue(s); fix them (qa_run) or set force"
                 ));
             }
-            let edits: Vec<Edit> = o
-                .doc
-                .segments
-                .iter()
-                .filter_map(|orig| {
-                    let s = o.project.segment(&orig.id)?;
-                    // No target and an empty target are the same; only real changes are written.
-                    let before = orig.target.clone().unwrap_or_default();
-                    let changed = s.target != before || s.state != orig.state;
-                    changed.then(|| Edit {
-                        id: s.id.clone(),
-                        target: s.target.clone(),
-                        state: s.state,
+            // Changed segments per file; no target and an empty target are the same.
+            let mut changed = std::collections::HashMap::new();
+            let mut n = 0;
+            for (fi, (name, doc)) in o.docs.iter().enumerate() {
+                let edits: Vec<Edit> = doc
+                    .segments
+                    .iter()
+                    .filter_map(|orig| {
+                        let s = o.project.segment(&seg_id(o.package, fi, &orig.id))?;
+                        let before = orig.target.clone().unwrap_or_default();
+                        (s.target != before || s.state != orig.state).then(|| Edit {
+                            id: orig.id.clone(),
+                            target: s.target.clone(),
+                            state: s.state,
+                        })
                     })
-                })
-                .collect();
-            let bytes = o.doc.save(&edits).map_err(|e| e.0)?;
+                    .collect();
+                if !edits.is_empty() || !o.package {
+                    n += edits.len();
+                    changed.insert(name.clone(), doc.save(&edits).map_err(|e| e.0)?);
+                }
+            }
             let dest = Path::new(&a.dest);
-            let backup = if dest.exists() {
-                Some(
-                    prevod_pkg::backup(dest)
-                        .map_err(|e| format!("{e:?}"))?
-                        .display()
-                        .to_string(),
-                )
+            let backup = if o.package {
+                // Only changed entries get new bytes; everything else is copied verbatim.
+                prevod_pkg::build_return(&o.path, dest, &changed).map_err(|e| e.to_string())?
             } else {
-                None
+                let bytes = changed.into_values().next().unwrap_or_default();
+                let b = if dest.exists() {
+                    Some(prevod_pkg::backup(dest).map_err(|e| e.to_string())?)
+                } else {
+                    None
+                };
+                std::fs::write(dest, bytes).map_err(|e| format!("{}: {e}", a.dest))?;
+                b
             };
-            std::fs::write(dest, bytes).map_err(|e| format!("{}: {e}", a.dest))?;
+            let backup = backup.map(|b| b.display().to_string());
+            let edits = vec![(); n];
             Ok(pretty(json!({
                 "dest": a.dest,
                 "changed_segments": edits.len(),

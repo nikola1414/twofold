@@ -238,3 +238,60 @@ fn agent_cannot_touch_locked_or_confirmed() {
         0
     );
 }
+
+#[test]
+fn package_open_write_export_sdlrpx() {
+    let dir = std::env::temp_dir().join(format!("prevod-mcp-pkg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let src =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic/pkg/sample.sdlppx");
+    let mut c = Client::start();
+
+    let sum = c.ok("project_open", json!({"path": src}));
+    assert_eq!(sum["package"], true);
+    assert_eq!(sum["files"].as_array().unwrap().len(), 4);
+    assert_eq!(sum["files"][0]["name"], "de-DE/01-conf-levels.sdlxliff");
+
+    // Package ids are <file number>:<id>.
+    let q = c.ok(
+        "segments_query",
+        json!({"filter": {"text": "Not translated."}}),
+    );
+    assert_eq!(q["segments"][0]["id"], "1:1");
+    let w = c.ok(
+        "segments_write",
+        json!({"tx": [{"id": "1:1", "target": "Nicht uebersetzt."}]}),
+    );
+    assert_eq!(w["state"], "draft");
+    assert_eq!(
+        c.ok(
+            "segments_query",
+            json!({"filter": {"state": "confirmed", "text": "Nicht"}})
+        )["total"],
+        0
+    );
+
+    let out = dir.join("sample.sdlrpx");
+    let e = c.ok("export", json!({"dest": out}));
+    assert_eq!(e["changed_segments"], 1);
+
+    // Every entry but the edited file is byte-identical; the edited one has the draft.
+    let mut before = prevod_pkg::Package::open(&src).unwrap();
+    let mut after = prevod_pkg::Package::open(&out).unwrap();
+    assert_eq!(before.names(), after.names());
+    for name in before.names() {
+        let (a, b) = (before.read(&name).unwrap(), after.read(&name).unwrap());
+        if name == "de-DE/01-conf-levels.sdlxliff" {
+            let text = String::from_utf8(b).unwrap();
+            assert!(text.contains("Nicht uebersetzt."), "{text}");
+        } else {
+            assert!(a == b, "{name} changed");
+        }
+    }
+    // The source package is never written.
+    let (err, msg) = c.call("export", json!({"dest": src}));
+    assert!(err && msg.contains("source"), "{msg}");
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}
