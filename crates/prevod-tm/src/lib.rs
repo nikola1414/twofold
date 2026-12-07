@@ -193,13 +193,13 @@ fn flush(tx: &rusqlite::Transaction, buf: &mut Postings) -> Result<(), Error> {
 
 /// Flush the postings buffer after this many buffered ids (4 bytes each).
 const FLUSH_IDS: usize = 4_000_000;
-// ponytail: fixed knobs tuned on a synthetic 100k memory (p50 3.4 ms, near-match recall 200/200);
-// at 1M recall is 199/200 but p50 is 31 ms against the 15 ms target. Tune or move to tantivy
-// (architecture 4.4) with the real bench/ corpus in T-021.
+// ponytail: fixed knobs tuned with bench/ (T-021): 100k p50 4.5 ms, 1M p50 12.5 ms, full
+// near-match recall on both. Retune with bench/ if the corpus shape changes; tantivy
+// (architecture 4.4) only if 5M misses its targets.
 /// A lookup reads the rarest trigrams of the query, at least `MIN_GRAMS` of them, then
 /// more only while fewer than `POSTINGS_BUDGET` ids have been read.
 const MIN_GRAMS: usize = 10;
-const POSTINGS_BUDGET: i64 = 40_000;
+const POSTINGS_BUDGET: i64 = 30_000;
 /// How many of the best trigram-count hits are reranked by exact overlap, per wanted result.
 const POOL_PER_RESULT: usize = 4;
 
@@ -228,6 +228,8 @@ impl Tm {
     }
 
     fn init(conn: Connection) -> Result<Tm, Error> {
+        // Lookups read many small rows: keep pages in memory, map the file.
+        conn.execute_batch("PRAGMA cache_size = -131072; PRAGMA mmap_size = 1073741824;")?;
         conn.execute_batch(SCHEMA)?;
         // Memories created before context was stored.
         let has_ctx: bool = conn.query_row(
@@ -405,38 +407,62 @@ impl Tm {
             pool.select_nth_unstable_by(keep, |a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
             pool.truncate(keep);
         }
-        let mut st = self.conn.prepare_cached(
-            "SELECT src_lang, tgt_lang, source, target, client, domain, date, norm, ctx_pre, ctx_post FROM tu WHERE id = ?1",
-        )?;
-        let mut out = Vec::with_capacity(pool.len());
-        for (id, _) in pool {
-            let (entry, norm) = st.query_row([id], |r| {
+        // One query for the pool's normalized sources, one for the winners' entries.
+        let ids = |n: usize| vec!["?"; n].join(",");
+        let pool_ids: Vec<i64> = pool.iter().map(|&(id, _)| id.into()).collect();
+        let mut scored: Vec<(f64, i64)> = self
+            .conn
+            .prepare(&format!(
+                "SELECT id, norm FROM tu WHERE id IN ({})",
+                ids(pool_ids.len())
+            ))?
+            .query_map(rusqlite::params_from_iter(&pool_ids), |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+            })?
+            .map(|row| {
+                let (id, norm) = row?;
+                let grams = gram_keys(&norm);
+                let overlap =
+                    2.0 * shared(&grams, &keys) as f64 / (grams.len() + keys.len()) as f64;
+                Ok((overlap, id))
+            })
+            .collect::<Result<_, Error>>()?;
+        scored.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        scored.truncate(limit);
+        let win: Vec<i64> = scored.iter().map(|s| s.1).collect();
+        let mut entries: HashMap<i64, Entry> = self
+            .conn
+            .prepare(&format!(
+                "SELECT id, src_lang, tgt_lang, source, target, client, domain, date, ctx_pre, ctx_post                  FROM tu WHERE id IN ({})",
+                ids(win.len())
+            ))?
+            .query_map(rusqlite::params_from_iter(&win), |r| {
                 Ok((
+                    r.get(0)?,
                     Entry {
-                        src_lang: r.get(0)?,
-                        tgt_lang: r.get(1)?,
-                        source: r.get(2)?,
-                        target: r.get(3)?,
-                        client: r.get(4)?,
-                        domain: r.get(5)?,
-                        date: r.get(6)?,
+                        src_lang: r.get(1)?,
+                        tgt_lang: r.get(2)?,
+                        source: r.get(3)?,
+                        target: r.get(4)?,
+                        client: r.get(5)?,
+                        domain: r.get(6)?,
+                        date: r.get(7)?,
                         context_pre: r.get(8)?,
                         context_post: r.get(9)?,
                     },
-                    r.get::<_, String>(7)?,
                 ))
-            })?;
-            let grams = gram_keys(&norm);
-            let overlap = 2.0 * shared(&grams, &keys) as f64 / (grams.len() + keys.len()) as f64;
-            out.push(Candidate {
-                id: id.into(),
-                entry,
-                overlap,
-            });
-        }
-        out.sort_by(|a, b| b.overlap.total_cmp(&a.overlap).then(a.id.cmp(&b.id)));
-        out.truncate(limit);
-        Ok(out)
+            })?
+            .collect::<Result<_, _>>()?;
+        Ok(scored
+            .into_iter()
+            .filter_map(|(overlap, id)| {
+                Some(Candidate {
+                    id,
+                    entry: entries.remove(&id)?,
+                    overlap,
+                })
+            })
+            .collect())
     }
 
     /// Writes the whole memory as TMX 1.4b, one `<tu>` per entry.
