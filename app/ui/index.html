@@ -4,19 +4,19 @@
 <meta charset="utf-8">
 <title>Prevod</title>
 <style>
-  :root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; }
+  :root { color-scheme: light dark; font: 14px/1.4 system-ui, sans-serif; --muted: light-dark(#595959, #a6a6a6); }
   body { margin: 0; display: flex; flex-direction: column; height: 100vh; }
   form { display: flex; gap: .5rem; padding: .5rem; border-bottom: 1px solid #8884; }
   form input { flex: 1; font: inherit; padding: .3rem .5rem; }
-  #status { padding: .25rem .5rem; color: #888; font-size: 12px; }
+  #status { padding: .25rem .5rem; color: var(--muted); font-size: 12px; }
   main { flex: 1; overflow: auto; }
   table { border-collapse: collapse; width: 100%; table-layout: fixed; }
   th, td { border-bottom: 1px solid #8883; padding: .35rem .5rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
   th { position: sticky; top: 0; background: Canvas; font-weight: 600; }
-  .id { width: 5rem; color: #888; } .st { width: 7rem; } .pct { width: 4rem; text-align: right; }
-  .tag { color: #a050c0; font-family: ui-monospace, monospace; font-size: 12px; }
-  tr.locked td { opacity: .6; }
-  .s-new { color: #888; } .s-draft { color: #c08000; } .s-translated { color: #2080d0; } .s-confirmed { color: #20a050; } .s-rejected { color: #d04040; }
+  .id { width: 5rem; color: var(--muted); } .st { width: 7rem; } .pct { width: 4rem; text-align: right; }
+  .tag { color: light-dark(#7a2e99, #d08ae8); font-family: ui-monospace, monospace; font-size: 12px; }
+  tr.locked td { font-style: italic; }
+  .s-new { color: var(--muted); } .s-draft { color: light-dark(#8a5a00, #e0a838); } .s-translated { color: light-dark(#1a62a8, #6cb4f0); } .s-confirmed { color: light-dark(#1a7a3c, #5cd08a); } .s-rejected { color: light-dark(#b02a2a, #f07878); }
 </style>
 </head>
 <body>
