@@ -340,6 +340,7 @@ version = "0.1.0"
 dependencies = [
  "prevod-core",
  "prevod-qa",
+ "prevod-tm",
  "prevod-xliff",
  "unicode-segmentation",
 ]
