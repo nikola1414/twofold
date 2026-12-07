@@ -87,15 +87,31 @@ fn pct(sorted: &[f64], p: f64) -> f64 {
     sorted[((sorted.len() - 1) as f64 * p).round() as usize]
 }
 
+/// Prints warnings and errors of the libraries (tantivy reports worker failures here).
+struct Stderr;
+
+impl log::Log for Stderr {
+    fn enabled(&self, m: &log::Metadata) -> bool {
+        m.level() <= log::Level::Warn
+    }
+    fn log(&self, r: &log::Record) {
+        if self.enabled(r.metadata()) {
+            eprintln!("{} {}: {}", r.level(), r.target(), r.args());
+        }
+    }
+    fn flush(&self) {}
+}
+
 fn main() {
+    let _ = log::set_logger(&Stderr).map(|()| log::set_max_level(log::LevelFilter::Warn));
     let args: Vec<String> = std::env::args().skip(1).collect();
     let n: usize = args.first().and_then(|a| a.parse().ok()).unwrap_or(100_000);
     let queries: usize = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(1_000);
     let dir = std::env::temp_dir().join(format!("prevod-bench-{n}"));
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let tmx = dir.join("tm.tmx");
     let db = dir.join("tm.sqlite");
-    let _ = std::fs::remove_file(&db);
 
     let mut rng = Rng(0x5EED_2026);
     let src_words = Words::new(&mut rng, 20_000);

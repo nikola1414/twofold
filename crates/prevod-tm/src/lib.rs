@@ -127,17 +127,7 @@ CREATE TABLE IF NOT EXISTS tu (
     ctx_pre TEXT,
     ctx_post TEXT
 );
-CREATE INDEX IF NOT EXISTS tu_langs ON tu (src_lang, tgt_lang);
--- Inverted index: per language pair and trigram of the normalized source, the ids of the
--- entries containing it, as little-endian u32s in ascending order. One import may add
--- several rows for the same key (one per flush); a lookup reads them all.
-CREATE TABLE IF NOT EXISTS post (
-    pair TEXT NOT NULL,
-    gram INTEGER NOT NULL,
-    n INTEGER NOT NULL,
-    ids BLOB NOT NULL
-);
-CREATE INDEX IF NOT EXISTS post_key ON post (pair, gram);";
+CREATE INDEX IF NOT EXISTS tu_langs ON tu (src_lang, tgt_lang);";
 
 /// Index key of a language pair: lowercase, so `en-US` and `en-us` are the same memory.
 fn pair_key(src_lang: &str, tgt_lang: &str) -> String {
@@ -176,32 +166,175 @@ fn shared(a: &[i64], b: &[i64]) -> usize {
     n
 }
 
-/// Postings buffered during an import before they are written as blobs.
-type Postings = HashMap<String, HashMap<i64, Vec<u32>>>;
+// ponytail: fixed pool size; tuned with bench/ (T-025). Retune there if recall drops.
+/// How many of the best tantivy hits are reranked by exact overlap, per wanted result.
+const POOL_PER_RESULT: usize = 4;
+/// A lookup queries the rarest `QUERY_GRAMS` trigrams of the query, or `QUERY_SHARE`
+/// percent of them for long queries, whichever is more.
+const QUERY_GRAMS: usize = 20;
+const QUERY_SHARE: usize = 30;
+/// Tantivy indexing memory per import.
+const WRITER_BYTES: usize = 256 << 20;
 
-fn flush(tx: &rusqlite::Transaction, buf: &mut Postings) -> Result<(), Error> {
-    let mut ins =
-        tx.prepare_cached("INSERT INTO post (pair, gram, n, ids) VALUES (?1, ?2, ?3, ?4)")?;
-    for (pair, grams) in buf.drain() {
-        for (gram, ids) in grams {
-            let blob: Vec<u8> = ids.iter().flat_map(|i| i.to_le_bytes()).collect();
-            ins.execute(params![pair, gram, ids.len() as i64, blob])?;
-        }
-    }
-    Ok(())
+/// Candidate retrieval index (architecture 4.4): one document per entry, one term per
+/// distinct source trigram, prefixed with the language pair so a lookup is a single OR
+/// query that tantivy answers top-k (block-max WAND) without reading every posting.
+struct Grams {
+    index: tantivy::Index,
+    reader: tantivy::IndexReader,
+    id: tantivy::schema::Field,
+    gram: tantivy::schema::Field,
 }
 
-/// Flush the postings buffer after this many buffered ids (4 bytes each).
-const FLUSH_IDS: usize = 4_000_000;
-// ponytail: fixed knobs tuned with bench/ (T-021): 100k p50 4.5 ms, 1M p50 12.5 ms, full
-// near-match recall on both. Retune with bench/ if the corpus shape changes; tantivy
-// (architecture 4.4) only if 5M misses its targets.
-/// A lookup reads the rarest trigrams of the query, at least `MIN_GRAMS` of them, then
-/// more only while fewer than `POSTINGS_BUDGET` ids have been read.
-const MIN_GRAMS: usize = 10;
-const POSTINGS_BUDGET: i64 = 30_000;
-/// How many of the best trigram-count hits are reranked by exact overlap, per wanted result.
-const POOL_PER_RESULT: usize = 4;
+/// `MmapDirectory` that retries a file operation Windows refused with "access denied".
+/// Antivirus scanners briefly hold files tantivy has just created or is about to delete;
+/// without this, an import fails at random (seen about once in ten test runs).
+#[derive(Clone, Debug)]
+struct RetryDir(tantivy::directory::MmapDirectory);
+
+fn denied(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::PermissionDenied
+}
+
+/// Runs `op` up to 20 times, 25 ms apart, while `retry` says the error is transient.
+fn with_retry<T, E>(
+    mut op: impl FnMut() -> Result<T, E>,
+    retry: impl Fn(&E) -> bool,
+) -> Result<T, E> {
+    for _ in 0..19 {
+        match op() {
+            Err(e) if retry(&e) => std::thread::sleep(std::time::Duration::from_millis(25)),
+            r => return r,
+        }
+    }
+    op()
+}
+
+impl tantivy::Directory for RetryDir {
+    fn get_file_handle(
+        &self,
+        path: &Path,
+    ) -> Result<
+        std::sync::Arc<dyn tantivy::directory::FileHandle>,
+        tantivy::directory::error::OpenReadError,
+    > {
+        use tantivy::directory::error::OpenReadError::IoError;
+        with_retry(
+            || self.0.get_file_handle(path),
+            |e| matches!(e, IoError { io_error, .. } if denied(io_error)),
+        )
+    }
+    fn delete(&self, path: &Path) -> Result<(), tantivy::directory::error::DeleteError> {
+        use tantivy::directory::error::DeleteError::IoError;
+        with_retry(
+            || self.0.delete(path),
+            |e| matches!(e, IoError { io_error, .. } if denied(io_error)),
+        )
+    }
+    fn exists(&self, path: &Path) -> Result<bool, tantivy::directory::error::OpenReadError> {
+        self.0.exists(path)
+    }
+    fn open_write(
+        &self,
+        path: &Path,
+    ) -> Result<tantivy::directory::WritePtr, tantivy::directory::error::OpenWriteError> {
+        use tantivy::directory::error::OpenWriteError::IoError;
+        with_retry(
+            || self.0.open_write(path),
+            |e| matches!(e, IoError { io_error, .. } if denied(io_error)),
+        )
+    }
+    fn atomic_read(
+        &self,
+        path: &Path,
+    ) -> Result<Vec<u8>, tantivy::directory::error::OpenReadError> {
+        self.0.atomic_read(path)
+    }
+    fn atomic_write(&self, path: &Path, data: &[u8]) -> std::io::Result<()> {
+        with_retry(|| self.0.atomic_write(path, data), denied)
+    }
+    fn sync_directory(&self) -> std::io::Result<()> {
+        self.0.sync_directory()
+    }
+    fn watch(
+        &self,
+        cb: tantivy::directory::WatchCallback,
+    ) -> tantivy::Result<tantivy::directory::WatchHandle> {
+        self.0.watch(cb)
+    }
+}
+
+/// Index term of one trigram: FNV-1a hash of the language pair, then the trigram key.
+/// A hash collision between pairs only costs speed: lookup drops other pairs' entries.
+fn gram_term(pair_hash: u32, key: i64) -> [u8; 12] {
+    let mut t = [0; 12];
+    t[..4].copy_from_slice(&pair_hash.to_le_bytes());
+    t[4..].copy_from_slice(&key.to_le_bytes());
+    t
+}
+
+fn pair_hash(pair: &str) -> u32 {
+    pair.bytes().fold(0x811c_9dc5, |h, b| {
+        (h ^ u32::from(b)).wrapping_mul(0x0100_0193)
+    })
+}
+
+impl Grams {
+    fn new(dir: Option<&Path>) -> Result<Grams, Error> {
+        use tantivy::schema::{BytesOptions, FAST, INDEXED, Schema};
+        let mut sb = Schema::builder();
+        sb.add_u64_field("id", FAST | INDEXED);
+        sb.add_bytes_field("gram", BytesOptions::default().set_indexed());
+        let schema = sb.build();
+        let index = match dir {
+            Some(d) => {
+                std::fs::create_dir_all(d)?;
+                let open = |schema| {
+                    tantivy::Index::open_or_create(
+                        RetryDir(tantivy::directory::MmapDirectory::open(d)?),
+                        schema,
+                    )
+                };
+                match open(schema.clone()) {
+                    // Derived data in an older layout: start over, init() refills it.
+                    Err(tantivy::TantivyError::SchemaError(_)) => {
+                        std::fs::remove_dir_all(d)?;
+                        std::fs::create_dir_all(d)?;
+                        open(schema)?
+                    }
+                    r => r?,
+                }
+            }
+            None => tantivy::Index::create_in_ram(schema),
+        };
+        let reader = index
+            .reader_builder()
+            .reload_policy(tantivy::ReloadPolicy::Manual)
+            .try_into()?;
+        let id = index.schema().get_field("id")?;
+        let gram = index.schema().get_field("gram")?;
+        Ok(Grams {
+            index,
+            reader,
+            id,
+            gram,
+        })
+    }
+
+    fn doc(&self, id: i64, pair: &str, norm: &str) -> tantivy::TantivyDocument {
+        let mut d = tantivy::TantivyDocument::new();
+        d.add_u64(self.id, id as u64);
+        let h = pair_hash(pair);
+        for k in gram_keys(norm) {
+            d.add_bytes(self.gram, &gram_term(h, k));
+        }
+        d
+    }
+
+    fn len(&self) -> u64 {
+        self.reader.searcher().num_docs()
+    }
+}
 
 /// What one TMX import did. Skipped units are counted, never dropped silently.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -216,18 +349,22 @@ pub struct Import {
 
 pub struct Tm {
     conn: Connection,
+    grams: Grams,
 }
 
 impl Tm {
+    /// Opens or creates a memory. The retrieval index lives next to it in `<path>.idx/`.
     pub fn open(path: &Path) -> Result<Tm, Error> {
-        Self::init(Connection::open(path)?)
+        let mut dir = path.as_os_str().to_owned();
+        dir.push(".idx");
+        Self::init(Connection::open(path)?, Grams::new(Some(Path::new(&dir)))?)
     }
 
     pub fn in_memory() -> Result<Tm, Error> {
-        Self::init(Connection::open_in_memory()?)
+        Self::init(Connection::open_in_memory()?, Grams::new(None)?)
     }
 
-    fn init(conn: Connection) -> Result<Tm, Error> {
+    fn init(conn: Connection, grams: Grams) -> Result<Tm, Error> {
         // Lookups read many small rows: keep pages in memory, map the file.
         conn.execute_batch("PRAGMA cache_size = -131072; PRAGMA mmap_size = 1073741824;")?;
         conn.execute_batch(SCHEMA)?;
@@ -242,7 +379,34 @@ impl Tm {
                 "ALTER TABLE tu ADD COLUMN ctx_pre TEXT; ALTER TABLE tu ADD COLUMN ctx_post TEXT;",
             )?;
         }
-        Ok(Tm { conn })
+        // The SQLite postings of memories made before T-025.
+        conn.execute_batch("DROP TABLE IF EXISTS post;")?;
+        let tm = Tm { conn, grams };
+        // An index that does not match the entries (older memory, interrupted import)
+        // is rebuilt from the stored normalized sources.
+        if tm.grams.len() != tm.len()? as u64 {
+            tm.reindex()?;
+        }
+        Ok(tm)
+    }
+
+    fn reindex(&self) -> Result<(), Error> {
+        let mut w = self
+            .grams
+            .index
+            .writer::<tantivy::TantivyDocument>(WRITER_BYTES)?;
+        w.delete_all_documents()?;
+        let mut st = self
+            .conn
+            .prepare("SELECT id, src_lang, tgt_lang, norm FROM tu")?;
+        let mut rows = st.query([])?;
+        while let Some(r) = rows.next()? {
+            let pair = pair_key(&r.get::<_, String>(1)?, &r.get::<_, String>(2)?);
+            w.add_document(self.grams.doc(r.get(0)?, &pair, &r.get::<_, String>(3)?))?;
+        }
+        w.commit()?;
+        self.grams.reader.reload()?;
+        Ok(())
     }
 
     pub fn len(&self) -> Result<usize, Error> {
@@ -312,8 +476,11 @@ impl Tm {
                 "INSERT INTO tu (src_lang, tgt_lang, source, target, norm, client, domain, date, ctx_pre, ctx_post)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
             )?;
-            let mut buf = Postings::new();
-            let mut buffered = 0;
+            let w = self
+                .grams
+                .index
+                .writer::<tantivy::TantivyDocument>(WRITER_BYTES)?;
+            let mut index_failed = false;
             let n = read_tmx(r, |e| {
                 let norm = normalize(&e.source_runs()?);
                 ins.execute(params![
@@ -328,23 +495,35 @@ impl Tm {
                     e.context_pre,
                     e.context_post
                 ])?;
-                let id = u32::try_from(tx.last_insert_rowid())
-                    .map_err(|_| Error("memory full: more than 4 billion entries".into()))?;
-                let grams = buf.entry(pair_key(&e.src_lang, &e.tgt_lang)).or_default();
-                for g in gram_keys(&norm) {
-                    grams.entry(g).or_default().push(id);
-                    buffered += 1;
-                }
-                if buffered >= FLUSH_IDS {
-                    flush(&tx, &mut buf)?;
-                    buffered = 0;
-                }
+                let pair = pair_key(&e.src_lang, &e.tgt_lang);
+                let doc = self.grams.doc(tx.last_insert_rowid(), &pair, &norm);
+                w.add_document(doc).inspect_err(|_| index_failed = true)?;
                 Ok(())
-            })?;
-            flush(&tx, &mut buf)?;
+            });
+            let mut w = w;
+            let n = match n {
+                Ok(n) => n,
+                // A dead indexing thread only says "writer killed" to add_document;
+                // commit joins the threads and returns the real cause (writing nothing).
+                Err(e) if index_failed => {
+                    return Err(match w.commit() {
+                        Err(cause) => Error(format!("search index: {cause}")),
+                        Ok(_) => e,
+                    });
+                }
+                Err(e) => {
+                    w.rollback()?;
+                    return Err(e);
+                }
+            };
+            w.commit()
+                .map_err(|e| Error(format!("search index: {e}")))?;
+            // ponytail: two stores, two commits. If SQLite fails after the index commit,
+            // the count check in init() rebuilds the index on the next open.
             n
         };
         tx.commit()?;
+        self.grams.reader.reload()?;
         Ok(n)
     }
 
@@ -362,65 +541,61 @@ impl Tm {
             return Ok(Vec::new());
         }
         let pair = pair_key(src_lang, tgt_lang);
-
-        // Document frequency of each query trigram in this language pair.
-        let marks: Vec<String> = (2..2 + keys.len()).map(|i| format!("?{i}")).collect();
-        let sql = format!(
-            "SELECT gram, sum(n) FROM post WHERE pair = ?1 AND gram IN ({}) GROUP BY gram",
-            marks.join(",")
-        );
-        let mut args: Vec<rusqlite::types::Value> = vec![pair.clone().into()];
-        args.extend(keys.iter().map(|&k| k.into()));
-        let mut df: Vec<(i64, i64)> = self
-            .conn
-            .prepare(&sql)?
-            .query_map(rusqlite::params_from_iter(args), |r| {
-                Ok((r.get(1)?, r.get(0)?))
-            })?
-            .collect::<Result<_, _>>()?;
-        // Rarest first, within the budget (always at least one): common trigrams such as
-        // " th" say little and cost the most.
-        df.sort();
-        let mut counts: HashMap<u32, u32> = HashMap::new();
-        let mut read = 0;
-        let mut st = self
-            .conn
-            .prepare_cached("SELECT ids FROM post WHERE pair = ?1 AND gram = ?2")?;
-        for (used, (n, gram)) in df.into_iter().enumerate() {
-            if used >= MIN_GRAMS && read + n > POSTINGS_BUDGET {
-                break;
-            }
-            read += n;
-            let mut rows = st.query(params![pair, gram])?;
-            while let Some(r) = rows.next()? {
-                let blob: Vec<u8> = r.get(0)?;
-                for id in blob.as_chunks::<4>().0 {
-                    *counts.entry(u32::from_le_bytes(*id)).or_default() += 1;
-                }
+        use tantivy::query::{BooleanQuery, Occur, Query, TermQuery};
+        let searcher = self.grams.reader.searcher();
+        let h = pair_hash(&pair);
+        // Rarest trigrams only: common ones (" th") say little and cost the most.
+        let mut terms: Vec<(u64, tantivy::Term)> = keys
+            .iter()
+            .map(|&k| {
+                let t = tantivy::Term::from_field_bytes(self.grams.gram, &gram_term(h, k));
+                Ok((searcher.doc_freq(&t)?, t))
+            })
+            .collect::<Result<_, Error>>()?;
+        terms.retain(|(df, _)| *df > 0);
+        terms.sort_by_key(|(df, _)| *df);
+        terms.truncate(QUERY_GRAMS.max(terms.len() * QUERY_SHARE / 100));
+        let clauses: Vec<(Occur, Box<dyn Query>)> = terms
+            .into_iter()
+            .map(|(_, t)| {
+                let q: Box<dyn Query> =
+                    Box::new(TermQuery::new(t, tantivy::schema::IndexRecordOption::Basic));
+                (Occur::Should, q)
+            })
+            .collect();
+        let top = searcher.search(
+            &BooleanQuery::new(clauses),
+            &tantivy::collector::TopDocs::with_limit(limit * POOL_PER_RESULT).order_by_score(),
+        )?;
+        let mut pool_ids: Vec<i64> = Vec::with_capacity(top.len());
+        for (_, addr) in top {
+            let col = searcher
+                .segment_reader(addr.segment_ord)
+                .fast_fields()
+                .u64("id")?;
+            if let Some(id) = col.first(addr.doc_id) {
+                pool_ids.push(id as i64);
             }
         }
 
-        // Rerank the best hits by exact trigram overlap (Dice).
-        let mut pool: Vec<(u32, u32)> = counts.into_iter().collect();
-        let keep = (limit * POOL_PER_RESULT).min(pool.len());
-        if keep < pool.len() {
-            pool.select_nth_unstable_by(keep, |a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
-            pool.truncate(keep);
-        }
         // One query for the pool's normalized sources, one for the winners' entries.
         let ids = |n: usize| vec!["?"; n].join(",");
-        let pool_ids: Vec<i64> = pool.iter().map(|&(id, _)| id.into()).collect();
         let mut scored: Vec<(f64, i64)> = self
             .conn
             .prepare(&format!(
-                "SELECT id, norm FROM tu WHERE id IN ({})",
+                "SELECT id, norm, src_lang, tgt_lang FROM tu WHERE id IN ({})",
                 ids(pool_ids.len())
             ))?
             .query_map(rusqlite::params_from_iter(&pool_ids), |r| {
-                Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?))
+                Ok((
+                    r.get::<_, i64>(0)?,
+                    r.get::<_, String>(1)?,
+                    pair_key(&r.get::<_, String>(2)?, &r.get::<_, String>(3)?),
+                ))
             })?
+            .filter(|row| row.as_ref().map_or(true, |r| r.2 == pair))
             .map(|row| {
-                let (id, norm) = row?;
+                let (id, norm, _) = row?;
                 let grams = gram_keys(&norm);
                 let overlap =
                     2.0 * shared(&grams, &keys) as f64 / (grams.len() + keys.len()) as f64;

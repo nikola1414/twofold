@@ -21,13 +21,13 @@ queries, queries with a match of 75% or more (the in-memory half should all matc
 - OS: Windows 11 Pro 23H2 (10.0.22631)
 - rustc 1.99.1, release profile, SQLite bundled with rusqlite 0.43
 
-## Results (2026-12-07)
+## Results (2026-12-07, T-025: tantivy retrieval)
 
 | Entries | TMX | Generate | Import | p50 | p95 | Queries | Matched |
 |---|---|---|---|---|---|---|---|
-| 100000 | 30.5 MB | 0.4 s | 1.8 s | 4.49 ms | 6.88 ms | 1000 | 500/1000 |
-| 1000000 | 305.1 MB | 3.7 s | 16.0 s | 12.53 ms | 17.42 ms | 1000 | 499/1000 |
-| 5000000 | 1525.4 MB | 21.9 s | 84.6 s | 127.87 ms | 218.36 ms | 1000 | 499/1000 |
+| 100000 | 30.5 MB | 0.7 s | 2.6 s | 3.69 ms | 5.55 ms | 1000 | 500/1000 |
+| 1000000 | 305.1 MB | 4.2 s | 16.8 s | 11.69 ms | 15.30 ms | 1000 | 500/1000 |
+| 5000000 | 1525.4 MB | 18.9 s | 82.0 s | 23.76 ms | 32.30 ms | 1000 | 500/1000 |
 
 ## Against the targets (architecture 4.4)
 
@@ -35,24 +35,41 @@ queries, queries with a match of 75% or more (the in-memory half should all matc
 |---|---|---|---|---|
 | 100k | < 5 s | < 5 ms | < 15 ms | met |
 | 1M | < 45 s | < 15 ms | < 40 ms | met |
-| 5M | < 4 min | < 40 ms | < 120 ms | import met; lookup NOT met (p50 128 ms, p95 218 ms) |
+| 5M | < 4 min | < 40 ms | < 120 ms | met |
 
-## What changed to get here (T-021)
+Every in-memory query (exact, or one word changed) matched at 75% or more at all sizes.
 
-Before T-021, lookup on this corpus measured p50 13.4 ms at 100k. Changes in prevod-tm:
+## How retrieval works now (T-025)
 
-1. Reranking read the 200 pool rows one at a time with full entries. It now reads only the
-   normalized source of the pool in one `IN (...)` query, then fetches full entries for
-   the final 50 only. p50 at 100k: 13.4 -> 5.0 ms.
-2. SQLite page cache 128 MB and memory-mapped reads (`cache_size`, `mmap_size` pragmas).
-3. Postings read budget 40,000 -> 30,000 ids. 20,000 was faster (3.8 ms at 100k) but lost
-   one near match at 1M; 30,000 keeps full recall at both sizes.
+Candidate retrieval moved from SQLite postings blobs to a tantivy index in `<memory>.idx/`
+next to the SQLite file (one path; the SQLite `post` table is dropped). One document per
+entry; one 12-byte term per distinct source trigram: FNV-1a hash of the language pair plus
+the trigram key. A lookup asks tantivy for the doc frequency of each query trigram, keeps
+the rarest 20 (or 30% for long queries), runs one OR query top-200, then reranks those by
+exact trigram overlap from SQLite and keeps 50. The index is derived data: when its
+document count differs from the entries (older memory, interrupted import, schema change)
+it is rebuilt from SQLite on open.
+
+## History
+
+| Version | 100k p50 | 1M p50 | 5M p50 / p95 | 1M import |
+|---|---|---|---|---|
+| T-016 SQLite postings | 13.4 ms | 31 ms | - | - |
+| T-021 batched rerank, cache, budget 30k | 4.49 ms | 12.53 ms | 128 / 218 ms | 16.0 s |
+| T-025 tantivy, rarest 20 grams, byte terms | 3.69 ms | 11.69 ms | 23.8 / 32.3 ms | 16.8 s |
+
+On the way: text terms like `en-us|de-de:<hex>` made the 1M import 41.6 s; 12-byte binary
+terms brought it back to 17 s. Querying all trigrams instead of the rarest 20 made 100k
+lookups 7.8 ms.
+
+## Windows note
+
+On Windows, creating or deleting index files sometimes fails with "Access is denied"
+(antivirus scanning new files). The index directory wraps tantivy's MmapDirectory and
+retries those operations for up to half a second. Before this, about one test run in ten
+failed; after, 0 of 15.
 
 ## Not done yet
-
-- 5M lookup misses its targets by about 3x. Retrieval (trigram postings plus rerank) is
-  127 of the 128 ms. Next step, per architecture 4.4: move candidate retrieval to tantivy,
-  or shard postings so a lookup reads less. Needs its own task.
 
 - OmegaT comparison on the same workloads (needs the owner, see NEEDS-HUMAN.md).
 - The corpus is synthetic. Real TMs have more repeated phrasing; rerun when a public
