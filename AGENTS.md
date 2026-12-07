@@ -23,7 +23,7 @@ Private repo: `https://github.com/nikola1414/prevod` (remote `origin`). It stays
 - Nobody pushes to `main`. Every change reaches main through a pull request.
 - Branch names: `task/<ID>` (coder), `chore/<ID>` (chore coder), `pm/<date>-<slug>` (PM board/docs).
 - A PR merges only when: CI is green AND the reviewer posted `APPROVED` on it (code PRs). PM board/docs PRs (`pm/*`) need CI only.
-- Only the chore coder (`#w1-20`) merges, with `gh pr merge <n> --merge --delete-branch` (merge commit, never squash or rebase: local main must stay fast-forwardable).
+- Only the chore coder (`#w1-20`) merges (exception: the PM may merge its own `pm/*` PRs once CI is green), with `gh pr merge <n> --merge --delete-branch` (merge commit, never squash or rebase: local main must stay fast-forwardable).
 - All agents use the same GitHub account, so GitHub "Approve" is impossible on our own PRs. The reviewer's verdict is a PR comment whose first line is `APPROVED` or `CHANGES REQUESTED`.
 - PR title: `<ID>: <summary>`. PR body: what changed, how it was tested, `Closes` nothing (no issues yet).
 
