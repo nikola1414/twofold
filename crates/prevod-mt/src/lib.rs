@@ -1,12 +1,12 @@
 //! Machine translation providers (architecture 4.7): Ollama (local) and any
 //! OpenAI-compatible endpoint, prompt building and the cost estimate.
 //!
-//! No API keys live in code or files: the OpenAI-compatible provider reads
-//! `PREVOD_API_KEY` from the environment.
+//! No API keys live in code or files: see [`key`] (environment override, else OS keychain).
 
 use serde_json::{Value, json};
 
 pub mod job;
+pub mod key;
 
 #[derive(Debug)]
 pub struct Error(pub String);
@@ -187,6 +187,15 @@ impl Provider for OpenAi {
 /// `openai:<model>` (endpoint default https://api.openai.com/v1, key from `PREVOD_API_KEY`).
 /// `endpoint` overrides the default, e.g. for OpenRouter, vLLM or a test server.
 pub fn from_spec(spec: &str, endpoint: Option<&str>) -> Result<Box<dyn Provider>, Error> {
+    from_spec_with(spec, endpoint, &key::OsKeyStore)
+}
+
+/// As [`from_spec`], with the key store given (tests use an in-memory one).
+pub fn from_spec_with(
+    spec: &str,
+    endpoint: Option<&str>,
+    keys: &dyn key::KeyStore,
+) -> Result<Box<dyn Provider>, Error> {
     let (kind, model) = spec
         .split_once(':')
         .filter(|(_, m)| !m.is_empty())
@@ -207,7 +216,7 @@ pub fn from_spec(spec: &str, endpoint: Option<&str>) -> Result<Box<dyn Provider>
         "openai" => Ok(Box::new(OpenAi {
             base: endpoint.unwrap_or("https://api.openai.com/v1").into(),
             model,
-            key: std::env::var("PREVOD_API_KEY").ok(),
+            key: key::resolve(keys)?,
         })),
         _ => Err(Error(format!(
             "unknown provider {kind:?}: use ollama or openai"
@@ -221,7 +230,7 @@ mod tests {
     use std::io::{BufRead, BufReader, Read, Write};
     use std::net::TcpListener;
 
-    /// One-request HTTP server: returns `reply` and hands back the request body.
+    /// One-request HTTP server: returns `reply` and hands back (request line + headers, body).
     fn mock(reply: Value) -> (String, std::thread::JoinHandle<(String, String)>) {
         let l = TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = format!("http://{}", l.local_addr().unwrap());
@@ -236,6 +245,7 @@ mod tests {
                 if line.trim().is_empty() {
                     break;
                 }
+                path.push_str(&line);
                 if let Some(v) = line.to_ascii_lowercase().strip_prefix("content-length:") {
                     len = v.trim().parse().unwrap();
                 }
@@ -276,6 +286,31 @@ mod tests {
         assert!(path.starts_with("POST /v1/chat/completions "));
         assert!(body.contains("\"model\":\"gpt-x\""));
         assert!(p.sends_text_out());
+    }
+
+    #[test]
+    fn key_comes_from_the_store_and_is_sent_as_bearer() {
+        // Env override is covered by resolve(); keep the variable out of this test.
+        // SAFETY: tests in this module do not read PREVOD_API_KEY concurrently.
+        unsafe { std::env::remove_var(key::ENV) };
+        let store = key::MemoryStore(Default::default());
+        assert_eq!(key::resolve(&store).unwrap(), None);
+        key::KeyStore::set(&store, "sk-test-123").unwrap();
+        assert_eq!(
+            key::resolve(&store).unwrap().as_deref(),
+            Some("sk-test-123")
+        );
+
+        let (addr, h) = mock(json!({"choices": [{"message": {"content": "ok"}}]}));
+        let p = from_spec_with("openai:m", Some(&addr), &store).unwrap();
+        p.translate("s", "u").unwrap();
+        let (head, _) = h.join().unwrap();
+        assert!(
+            head.to_lowercase()
+                .contains("authorization: bearer sk-test-123"),
+            "{head}"
+        );
+        assert!(!p.name().contains("sk-"));
     }
 
     #[test]

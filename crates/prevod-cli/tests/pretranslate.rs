@@ -137,3 +137,64 @@ fn pretranslate_writes_drafts_with_tags() {
     assert_eq!(code, Some(2));
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+#[test]
+fn pretranslate_package_writes_sdlrpx() {
+    let src =
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic/pkg/sample.sdlppx");
+    let dir = std::env::temp_dir().join(format!("prevod-pretranslate-pkg-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let out = dir.join("return.sdlrpx");
+    let (endpoint, count) = mock();
+    let (code, stdout, err) = prevod(&[
+        "pretranslate",
+        src.to_str().unwrap(),
+        "--provider",
+        "openai:test",
+        "--endpoint",
+        &endpoint,
+        "--out",
+        out.to_str().unwrap(),
+    ]);
+    assert_eq!(code, Some(0), "{err}");
+    assert!(err.starts_with("estimate: "), "{err}");
+    let sent = count.load(Ordering::SeqCst);
+    assert!(sent > 0);
+    assert!(
+        stdout.contains(&format!("{sent} draft(s) written")),
+        "{stdout}"
+    );
+
+    let mut a = prevod_pkg::Package::open(&src).unwrap();
+    let mut b = prevod_pkg::Package::open(&out).unwrap();
+    assert_eq!(a.names(), b.names());
+    let mut drafted = 0;
+    for name in a.names() {
+        let (x, y) = (a.read(&name).unwrap(), b.read(&name).unwrap());
+        if !name.ends_with(".sdlxliff") || x == y {
+            assert_eq!(x, y, "{name} must be byte-identical");
+            continue;
+        }
+        let (old, new) = (
+            prevod_xliff::Xliff12::parse(x).unwrap(),
+            prevod_xliff::Xliff12::parse(y).unwrap(),
+        );
+        for (o, n) in old.segments.iter().zip(&new.segments) {
+            if o.state == State::New {
+                assert_eq!(n.state, State::Draft, "{name} {}", o.id);
+                assert!(prevod_qa::text(n.target.as_ref().unwrap()).starts_with("DE "));
+                drafted += 1;
+            } else {
+                assert_eq!(
+                    (&o.target, o.state),
+                    (&n.target, n.state),
+                    "{name} {}",
+                    o.id
+                );
+            }
+        }
+    }
+    assert_eq!(drafted, sent);
+    std::fs::remove_dir_all(&dir).unwrap();
+}
