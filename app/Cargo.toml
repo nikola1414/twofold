@@ -1,0 +1,17 @@
+# Desktop shell (T-031). Outside the main workspace: Tauri needs WebView2 (Windows),
+# WebKitGTK (Linux) or WKWebView (macOS), which the CI image does not install.
+[package]
+name = "prevod-desktop"
+version = "0.0.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+prevod-app = { path = "../crates/prevod-app" }
+tauri = { version = "2", features = [] }

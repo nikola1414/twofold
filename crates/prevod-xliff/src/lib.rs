@@ -47,6 +47,8 @@ pub struct Segment {
     pub locked: bool,
     /// Target length limit in characters: XLIFF 1.2 `maxwidth` with `size-unit="char"`.
     pub max_len: Option<usize>,
+    /// SDLXLIFF `sdl:seg percent`: the match the target came from (100 = exact). Display only.
+    pub match_pct: Option<u8>,
     loc: TargetLoc,
     /// XLIFF 2: the `<segment>` start tag, which carries the state.
     state_tag: Option<Range<usize>>,
@@ -336,6 +338,7 @@ impl Xliff12 {
                             start_tag: before..after,
                             conf: attr(&e, "conf"),
                             locked: attr(&e, "locked").as_deref() == Some("true"),
+                            percent: attr(&e, "percent").and_then(|p| p.parse().ok()),
                         });
                         if is_start {
                             r.read_to_end(e.name())?;
@@ -585,6 +588,7 @@ fn target_seg(id: &str, state: State, target: Option<RichText>, loc: TargetLoc) 
         state,
         locked: false,
         max_len: None,
+        match_pct: None,
         loc,
         state_tag: None,
     }
@@ -664,6 +668,7 @@ struct SegDef {
     start_tag: Range<usize>,
     conf: Option<String>,
     locked: bool,
+    percent: Option<u8>,
 }
 
 /// Find every segment marker in `span`, at any depth (they may sit inside `<g>`).
@@ -819,6 +824,7 @@ impl Unit {
                 state: conf_state(def.and_then(|d| d.conf.as_deref())),
                 locked: self.locked || def.is_some_and(|d| d.locked),
                 max_len: self.max_len,
+                match_pct: def.and_then(|d| d.percent),
                 loc: TargetLoc::Sdl {
                     mrk: tm,
                     def: def.map(|d| d.start_tag.clone()),
