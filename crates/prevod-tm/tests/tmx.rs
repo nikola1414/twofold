@@ -48,6 +48,7 @@ fn reads_entries_and_metadata() {
         client: Some("Acme".into()),
         domain: Some("UI".into()),
         date: Some("20240115T120000Z".into()),
+        ..Entry::default()
     };
     assert_eq!(e[0], first);
     assert_eq!(e[1].source, "Save &amp; close", "inner XML kept as written");
@@ -306,4 +307,33 @@ fn broken_utf16_is_an_error() {
     for bad in [odd, lone, b"\xff\xfe<\0t\0".to_vec(), b"\xfe\xff".to_vec()] {
         assert!(Tm::in_memory().unwrap().import_tmx(&bad[..]).is_err());
     }
+}
+
+#[test]
+fn context_gives_101() {
+    let tmx = r#"<?xml version="1.0" encoding="UTF-8"?>
+<tmx version="1.4"><header srclang="en-US" datatype="plaintext" segtype="sentence" adminlang="en-US" o-tmf="x" creationtool="x" creationtoolversion="1"/><body>
+<tu><prop type="x-context-pre">Before  it.</prop><prop type="x-context-post">After it.</prop>
+<tuv xml:lang="en-US"><seg>Save the file.</seg></tuv><tuv xml:lang="de-DE"><seg>Datei speichern.</seg></tuv></tu>
+</body></tmx>"#;
+    let mut tm = Tm::in_memory().unwrap();
+    tm.import_tmx(tmx.as_bytes()).unwrap();
+    let e = &tm.entries().unwrap()[0];
+    assert_eq!(e.context_pre.as_deref(), Some("Before  it."));
+    let q = vec![Run::Text("Save the file.".into())];
+    let score = |prev, next| {
+        let ctx = e.same_context(prev, next);
+        prevod_tm::score(&q, &e.source_runs().unwrap(), ctx).score
+    };
+    assert_eq!(score(Some("Before it."), Some("After it.")), 101);
+    assert_eq!(score(Some("Before it."), Some("Other.")), 100);
+    assert_eq!(score(None, None), 100);
+    // Context survives export and re-import.
+    let mut out = Vec::new();
+    tm.export_tmx(&mut out).unwrap();
+    let mut again = Tm::in_memory().unwrap();
+    again.import_tmx(out.as_slice()).unwrap();
+    assert_eq!(again.entries().unwrap()[0], *e);
+    // No stored context never gives 101.
+    assert!(!Entry::default().same_context(Some("a"), Some("b")));
 }

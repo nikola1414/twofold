@@ -6,7 +6,14 @@ use prevod_core::{Run, State};
 use prevod_xliff::Xliff12;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod tm;
+
 const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--json]";
+
+fn usage() -> ExitCode {
+    eprintln!("{USAGE}\n{}", tm::USAGE);
+    ExitCode::from(2)
+}
 
 /// Exit codes: 0 ok, 1 error or QA blockers found, 2 usage.
 fn main() -> ExitCode {
@@ -20,10 +27,14 @@ fn main() -> ExitCode {
     let (path, result) = match rest.as_slice() {
         ["inspect", path] => (path, inspect(path, json).map(|o| (o, false))),
         ["qa", path] => (path, qa(path, json)),
-        _ => {
-            eprintln!("{USAGE}");
-            return ExitCode::from(2);
-        }
+        ["tm", sub @ ..] => match tm::run(sub, json) {
+            Err(None) => return usage(),
+            r => (
+                &"tm",
+                r.map(|o| (o, false)).map_err(Option::unwrap_or_default),
+            ),
+        },
+        _ => return usage(),
     };
     match result {
         Ok((out, blockers)) => {
