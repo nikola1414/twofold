@@ -10,6 +10,9 @@ use quick_xml::escape::escape;
 use quick_xml::events::{BytesStart, Event};
 use rusqlite::{Connection, params};
 
+mod score;
+pub use score::{Band, Diff, MIN_SCORE, Match, score};
+
 #[derive(Debug)]
 pub struct Error(pub String);
 

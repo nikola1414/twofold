@@ -8,6 +8,7 @@ license.workspace = true
 prevod-core = { path = "../prevod-core" }
 prevod-xliff = { path = "../prevod-xliff" }
 quick-xml = "0.42"
+unicode-segmentation = "1"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 
 [dev-dependencies]
