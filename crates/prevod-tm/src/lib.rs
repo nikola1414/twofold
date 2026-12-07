@@ -224,6 +224,15 @@ impl Tm {
         Ok(self.len()? == 0)
     }
 
+    /// Distinct (source, target) language pairs, sorted.
+    pub fn pairs(&self) -> Result<Vec<(String, String)>, Error> {
+        let mut st = self
+            .conn
+            .prepare("SELECT DISTINCT src_lang, tgt_lang FROM tu ORDER BY 1, 2")?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<Result<_, _>>()?)
+    }
+
     /// Every entry in import order.
     pub fn entries(&self) -> Result<Vec<Entry>, Error> {
         let mut out = Vec::new();
