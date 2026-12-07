@@ -8,7 +8,8 @@ use unicode_segmentation::UnicodeSegmentation;
 
 mod tm;
 
-const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]";
+const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]
+       prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}\n{}", tm::USAGE);
@@ -43,6 +44,16 @@ fn main() -> ExitCode {
             };
             (*path, qa(path, flag("--term"), flag("--dict"), json))
         }
+        ["mcp", opts @ ..] => {
+            let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);
+            return match mcp(flag("--tm"), flag("--term"), flag("--styleguide")) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("prevod mcp: {e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         ["tm", sub @ ..] => match tm::run(sub, json) {
             Err(None) => return usage(),
             r => (
@@ -71,6 +82,19 @@ fn main() -> ExitCode {
 fn load(path: &str) -> Result<Xliff12, String> {
     let bytes = std::fs::read(path).map_err(|e| e.to_string())?;
     Xliff12::parse(bytes).map_err(|e| e.0)
+}
+
+/// MCP server on stdio until the client disconnects.
+fn mcp(tm: Option<&str>, term: Option<&str>, style: Option<&str>) -> Result<(), String> {
+    let cfg = prevod_mcp::Config {
+        tm: tm.map(tm::open_existing).transpose()?,
+        terms: term.map(load_terms).transpose()?.unwrap_or_default(),
+        styleguide: style
+            .map(|p| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}")))
+            .transpose()?
+            .unwrap_or_default(),
+    };
+    prevod_mcp::serve(cfg)
 }
 
 /// A glossary file: `.csv` by extension, else TBX.

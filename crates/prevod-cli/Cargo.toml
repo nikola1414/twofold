@@ -14,5 +14,9 @@ prevod-xliff = { path = "../prevod-xliff" }
 prevod-qa = { path = "../prevod-qa" }
 prevod-tm = { path = "../prevod-tm" }
 prevod-term = { path = "../prevod-term" }
+prevod-mcp = { path = "../prevod-mcp" }
 unicode-segmentation = "1"
 spellbook = "0.4"
+
+[dev-dependencies]
+serde_json = "1"
