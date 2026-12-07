@@ -13,3 +13,5 @@ prevod-xliff = { path = "../prevod-xliff" }
 prevod-qa = { path = "../prevod-qa" }
 prevod-tm = { path = "../prevod-tm" }
 prevod-term = { path = "../prevod-term" }
+# Architecture 8: API keys in the OS keychain. Native stores only: no D-Bus libs needed.
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }

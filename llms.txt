@@ -16,6 +16,8 @@ Status: pre-alpha, not for client work yet.
 - `prevod inspect <file> [--json]`: format, languages, segment and word counts by state.
 - `prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]`: QA report; exit code 1 on blockers.
 - `prevod tm import <file.tmx> --name <tm>`, `prevod tm lookup "<text>" --tm <tm> [--prev <text> --next <text>] [--json]`, `prevod tm export --tm <tm> [-o <file.tmx>]`.
+- `prevod pretranslate <file|package.sdlppx> --provider ollama:<model>|openai:<model> --out <file|return.sdlrpx> [--endpoint <url>] [--tm <tm>] [--term <glossary>] [--dry-run]`: drafts for new segments; prints a cost estimate first.
+- `prevod mt set-key`: reads an API key from stdin into the OS keychain (`PREVOD_API_KEY` overrides it).
 - `prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]`: MCP server on stdio.
 
 ## Project

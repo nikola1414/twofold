@@ -9,7 +9,8 @@ use unicode_segmentation::UnicodeSegmentation;
 mod pretranslate;
 mod tm;
 
-const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]\n       prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]";
+const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]\n       prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]
+       prevod mt set-key   (reads the API key from stdin, stores it in the OS keychain)";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}\n{}\n{}", tm::USAGE, pretranslate::USAGE);
@@ -64,6 +65,32 @@ fn main() -> ExitCode {
                 dry_run: opts.contains(&"--dry-run"),
             };
             (file, pretranslate::run(args).map(|o| (o, false)))
+        }
+        ["mt", "set-key"] => {
+            // From stdin, never argv: a key on the command line lands in shell history.
+            let mut key = String::new();
+            if let Err(e) = std::io::stdin().read_line(&mut key) {
+                eprintln!("prevod: {e}");
+                return ExitCode::from(1);
+            }
+            let key = key.trim();
+            if key.is_empty() {
+                eprintln!("prevod: no key on stdin");
+                return ExitCode::from(2);
+            }
+            return match prevod_mt::key::KeyStore::set(&prevod_mt::key::OsKeyStore, key) {
+                Ok(()) => {
+                    println!(
+                        "API key stored in the OS keychain ({} overrides it)",
+                        prevod_mt::key::ENV
+                    );
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("prevod: {}", e.0);
+                    ExitCode::from(1)
+                }
+            };
         }
         ["mcp", opts @ ..] => {
             let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);

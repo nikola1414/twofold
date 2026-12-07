@@ -1,10 +1,15 @@
 //! `prevod pretranslate`: memory and MT drafts for untranslated segments. The work is
-//! `prevod_mt::job::pretranslate`; this reads the inputs, prints the estimate before any
-//! request, and writes `--out` (never the source; an existing file is backed up).
+//! `prevod_mt::job::pretranslate`; this reads the inputs, prints the estimate for the
+//! whole job before any request, and writes `--out` (never the source; an existing file
+//! is backed up). An SDLPPX package is written as an SDLRPX: only changed files replaced.
 
+use std::collections::HashMap;
+use std::path::Path;
+
+use prevod_mt::Estimate;
 use prevod_xliff::Xliff12;
 
-pub const USAGE: &str = "       prevod pretranslate <file> --provider <ollama:model|openai:model> --out <file> [--endpoint <url>] [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>] [--dry-run]";
+pub const USAGE: &str = "       prevod pretranslate <file|package.sdlppx> --provider <ollama:model|openai:model> --out <file|return.sdlrpx> [--endpoint <url>] [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>] [--dry-run]";
 
 pub struct Args<'a> {
     pub file: &'a str,
@@ -17,6 +22,12 @@ pub struct Args<'a> {
     pub dry_run: bool,
 }
 
+fn is_package(p: &str) -> bool {
+    Path::new(p)
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("sdlppx") || e.eq_ignore_ascii_case("sdlrpx"))
+}
+
 pub fn run(a: Args) -> Result<String, String> {
     let provider = prevod_mt::from_spec(a.provider, a.endpoint).map_err(|e| e.0)?;
     let out = match (a.out, a.dry_run) {
@@ -26,8 +37,26 @@ pub fn run(a: Args) -> Result<String, String> {
             return Err("--out <file> is required (the source file is never overwritten)".into());
         }
     };
-    let doc = Xliff12::parse(std::fs::read(a.file).map_err(|e| format!("{}: {e}", a.file))?)
-        .map_err(|e| format!("{}: {}", a.file, e.0))?;
+    let package = is_package(a.file);
+    // (name inside the package, or the file path; parsed document)
+    let mut docs: Vec<(String, Xliff12)> = Vec::new();
+    if package {
+        let mut pkg =
+            prevod_pkg::Package::open(Path::new(a.file)).map_err(|e| format!("{}: {e}", a.file))?;
+        for name in pkg.sdlxliff_names() {
+            let bytes = pkg.read(&name).map_err(|e| format!("{name}: {e}"))?;
+            docs.push((
+                name.clone(),
+                Xliff12::parse(bytes).map_err(|e| format!("{name}: {}", e.0))?,
+            ));
+        }
+    } else {
+        let bytes = std::fs::read(a.file).map_err(|e| format!("{}: {e}", a.file))?;
+        docs.push((
+            a.file.to_string(),
+            Xliff12::parse(bytes).map_err(|e| format!("{}: {}", a.file, e.0))?,
+        ));
+    }
     let tm = a.tm.map(crate::tm::open_existing).transpose()?;
     let cx = prevod_mt::job::Context {
         tm: tm.as_ref(),
@@ -43,30 +72,56 @@ pub fn run(a: Args) -> Result<String, String> {
             .unwrap_or_default(),
     };
     let name = provider.name();
-    let out_of_machine = provider.sends_text_out();
-    let r = prevod_mt::job::pretranslate(&doc, &cx, provider.as_ref(), a.dry_run, |est, from_memory| {
-        eprintln!(
-            "estimate: {} segment(s) to {name} ({}), about {} characters / {} tokens; {from_memory} from memory (100%)",
-            est.segments,
-            if out_of_machine { "sends text out of this machine" } else { "local only" },
-            est.chars,
-            est.tokens,
-        );
-    })
-    .map_err(|e| e.0)?;
-    let (Some(bytes), Some(out)) = (r.output, out) else {
+
+    // Cost guard: plan every file (no requests), print the total, then translate.
+    let (mut total, mut from_memory) = (Estimate::default(), 0);
+    for (_, doc) in &docs {
+        prevod_mt::job::pretranslate(doc, &cx, provider.as_ref(), true, |e, m| {
+            total.segments += e.segments;
+            total.chars += e.chars;
+            total.tokens += e.tokens;
+            from_memory += m;
+        })
+        .map_err(|e| e.0)?;
+    }
+    eprintln!(
+        "estimate: {} segment(s) to {name} ({}), about {} characters / {} tokens; {from_memory} from memory (100%)",
+        total.segments,
+        if provider.sends_text_out() {
+            "sends text out of this machine"
+        } else {
+            "local only"
+        },
+        total.chars,
+        total.tokens,
+    );
+    let Some(out) = out.filter(|_| !a.dry_run) else {
         return Ok("dry run: nothing sent, nothing written".into());
     };
-    let dest = std::path::Path::new(out);
-    if dest.exists() {
-        prevod_pkg::backup(dest).map_err(|e| e.to_string())?;
+
+    let (mut written, mut blockers) = (0, 0);
+    let mut changed = HashMap::new();
+    for (doc_name, doc) in &docs {
+        let r = prevod_mt::job::pretranslate(doc, &cx, provider.as_ref(), false, |_, _| {})
+            .map_err(|e| format!("{doc_name}: {}", e.0))?;
+        written += r.written.len();
+        blockers += r.blockers;
+        if let Some(bytes) = r.output.filter(|_| !r.written.is_empty() || !package) {
+            changed.insert(doc_name.clone(), bytes);
+        }
     }
-    std::fs::write(dest, bytes).map_err(|e| format!("{out}: {e}"))?;
+    let dest = Path::new(out);
+    if package {
+        prevod_pkg::build_return(Path::new(a.file), dest, &changed).map_err(|e| e.to_string())?;
+    } else {
+        if dest.exists() {
+            prevod_pkg::backup(dest).map_err(|e| e.to_string())?;
+        }
+        let bytes = changed.into_values().next().unwrap_or_default();
+        std::fs::write(dest, bytes).map_err(|e| format!("{out}: {e}"))?;
+    }
     Ok(format!(
-        "{out}: {} draft(s) written ({} from memory, {} by {name}); {} QA blocker(s), run prevod qa",
-        r.written.len(),
-        r.from_memory,
-        r.written.len() - r.from_memory,
-        r.blockers
+        "{out}: {written} draft(s) written ({from_memory} from memory, {} by {name}); {blockers} QA blocker(s), run prevod qa",
+        written - from_memory
     ))
 }
