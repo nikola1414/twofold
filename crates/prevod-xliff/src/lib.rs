@@ -45,6 +45,8 @@ pub struct Segment {
     pub target: Option<RichText>,
     pub state: State,
     pub locked: bool,
+    /// Target length limit in characters: XLIFF 1.2 `maxwidth` with `size-unit="char"`.
+    pub max_len: Option<usize>,
     loc: TargetLoc,
     /// XLIFF 2: the `<segment>` start tag, which carries the state.
     state_tag: Option<Range<usize>>,
@@ -397,6 +399,9 @@ impl Xliff12 {
                                         v.eq_ignore_ascii_case("true")
                                             || v.eq_ignore_ascii_case("locked")
                                     }),
+                                max_len: (attr(&e, "size-unit").as_deref() == Some("char"))
+                                    .then(|| attr(&e, "maxwidth")?.trim().parse().ok())
+                                    .flatten(),
                                 state_tag: mq.then_some(before..after),
                                 seg_state: if mq { attr(&e, "status") } else { None },
                                 mq,
@@ -573,6 +578,7 @@ fn target_seg(id: &str, state: State, target: Option<RichText>, loc: TargetLoc) 
         target,
         state,
         locked: false,
+        max_len: None,
         loc,
         state_tag: None,
     }
@@ -720,6 +726,7 @@ fn conf_value(s: State) -> Option<&'static str> {
 struct Unit {
     id: String,
     locked: bool,
+    max_len: Option<usize>,
     /// Source runs and the `<source>` element span.
     source: Option<(RichText, Range<usize>)>,
     target: Option<Segment>,
@@ -769,6 +776,7 @@ impl Unit {
         });
         seg.source = source;
         seg.locked = self.locked;
+        seg.max_len = self.max_len;
         if self.mq {
             seg.state = mq_status(self.seg_state.as_deref());
             seg.state_tag = self.state_tag;
@@ -804,6 +812,7 @@ impl Unit {
                 target,
                 state: conf_state(def.and_then(|d| d.conf.as_deref())),
                 locked: self.locked || def.is_some_and(|d| d.locked),
+                max_len: self.max_len,
                 loc: TargetLoc::Sdl {
                     mrk: tm,
                     def: def.map(|d| d.start_tag.clone()),

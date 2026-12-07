@@ -8,7 +8,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 mod tm;
 
-const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--json]";
+const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--json]";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}\n{}", tm::USAGE);
@@ -26,7 +26,10 @@ fn main() -> ExitCode {
         .collect();
     let (path, result) = match rest.as_slice() {
         ["inspect", path] => (path, inspect(path, json).map(|o| (o, false))),
-        ["qa", path] => (path, qa(path, json)),
+        ["qa", path] => (path, qa(path, None, json)),
+        ["qa", path, "--term", term] | ["qa", "--term", term, path] => {
+            (path, qa(path, Some(term), json))
+        }
         ["tm", sub @ ..] => match tm::run(sub, json) {
             Err(None) => return usage(),
             r => (
@@ -57,21 +60,42 @@ fn load(path: &str) -> Result<Xliff12, String> {
     Xliff12::parse(bytes).map_err(|e| e.0)
 }
 
-/// Run QA on every segment that has a target. Returns the report and whether any blocker was found.
-fn qa(path: &str, json: bool) -> Result<(String, bool), String> {
+/// A glossary file: `.csv` by extension, else TBX.
+fn load_terms(path: &str) -> Result<prevod_term::Termbase, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let tb = if path.to_ascii_lowercase().ends_with(".csv") {
+        let text = String::from_utf8(bytes).map_err(|e| format!("{path}: {e}"))?;
+        prevod_term::Termbase::from_csv(&text)
+    } else {
+        prevod_term::Termbase::from_tbx(&bytes)
+    };
+    tb.map_err(|e| format!("{path}: {}", e.0))
+}
+
+/// Run QA on every segment. Returns the report and whether any blocker was found.
+fn qa(path: &str, term: Option<&str>, json: bool) -> Result<(String, bool), String> {
+    let terms = term.map(load_terms).transpose()?.unwrap_or_default();
     let doc = load(path)?;
     let ctx = prevod_qa::Ctx {
         src_lang: doc.src_lang.clone().unwrap_or_default(),
         tgt_lang: doc.tgt_lang.clone().unwrap_or_default(),
+        terms,
     };
+    let none = Vec::new();
     let mut found = Vec::new();
     for seg in &doc.segments {
-        if let Some(target) = &seg.target {
-            for issue in prevod_qa::check(&seg.source, target, &ctx) {
-                found.push((seg.id.as_str(), issue));
-            }
+        let target = seg.target.as_ref().unwrap_or(&none);
+        let mut issues = prevod_qa::check(&seg.source, target, &ctx);
+        if let Some(max) = seg.max_len {
+            issues.extend(prevod_qa::length(target, max));
         }
+        found.extend(issues.into_iter().map(|i| (seg.id.as_str(), i)));
     }
+    let all = doc
+        .segments
+        .iter()
+        .map(|s| (s.id.as_str(), &s.source, s.target.as_ref().unwrap_or(&none)));
+    found.extend(prevod_qa::inconsistent(all));
     let blockers = found
         .iter()
         .any(|(_, i)| i.severity == prevod_qa::Severity::Blocker);

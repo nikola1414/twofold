@@ -13,4 +13,5 @@ prevod-core = { path = "../prevod-core" }
 prevod-xliff = { path = "../prevod-xliff" }
 prevod-qa = { path = "../prevod-qa" }
 prevod-tm = { path = "../prevod-tm" }
+prevod-term = { path = "../prevod-term" }
 unicode-segmentation = "1"

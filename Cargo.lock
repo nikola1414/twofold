@@ -340,6 +340,7 @@ version = "0.1.0"
 dependencies = [
  "prevod-core",
  "prevod-qa",
+ "prevod-term",
  "prevod-tm",
  "prevod-xliff",
  "unicode-segmentation",
@@ -364,6 +365,7 @@ name = "prevod-qa"
 version = "0.1.0"
 dependencies = [
  "prevod-core",
+ "prevod-term",
 ]
 
 [[package]]
