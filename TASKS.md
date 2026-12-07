@@ -41,7 +41,7 @@ Spec: docs/architecture.md 4.4 (TM and fuzzy matching), 4.5 (terminology), 4.6 (
 | T-024 | TM context for 101% matches: on TMX import read x-context-pre / x-context-post props (and Trados-style context if present), store per entry; lookup compares with the query segment's prev/next source and passes same_context to score(). Do after T-018. | Test: same text with matching context scores 101, without 100 | Done |
 | T-022 | Spelling check via `spellbook` with Hunspell dictionaries the user supplies (path setting); no dictionaries committed. | Test with a tiny synthetic .dic/.aff | In review |
 
-| T-025 | Candidate retrieval on `tantivy` (architecture 4.4 fallback) to meet the 5M targets (p50 < 40 ms, p95 < 120 ms) without regressing 100k/1M. Keep the trigram path only if tantivy loses at small sizes; otherwise replace it (one path, not two). Index built during import, survives restart. Update bench/results.md. | bench numbers for 100k/1M/5M meet all 4.4 targets; retrieval tests from T-016 still green | Ready |
+| T-025 | Candidate retrieval on `tantivy` (architecture 4.4 fallback) to meet the 5M targets (p50 < 40 ms, p95 < 120 ms) without regressing 100k/1M. Keep the trigram path only if tantivy loses at small sizes; otherwise replace it (one path, not two). Index built during import, survives restart. Update bench/results.md. | bench numbers for 100k/1M/5M meet all 4.4 targets; retrieval tests from T-016 still green | In review |
 
 ### Phase 3 - Agent layer (started before the Phase 2 gate; see decision log)
 
@@ -49,7 +49,8 @@ Spec: docs/architecture.md 5 (MCP and CLI), 4.7 (MT providers). New crates: prev
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| T-026 | prevod-mcp: MCP server on stdio (`prevod mcp`) with exactly the 7 tools of architecture 5.1 and the two resources. segments_write goes through the prevod-core command layer as one transaction, always Draft, returns new QA issues; export refuses with blocking QA issues unless force. Pick the MCP crate the architecture names; if none, the smallest maintained one, and log the choice in the decision log. | Integration test driving the server over stdio: open a corpus file, query, write drafts, qa, undo, export byte-correct; agent path can never produce Confirmed | Ready |
+| T-026 | prevod-mcp: MCP server on stdio (`prevod mcp`) with exactly the 7 tools of architecture 5.1 and the two resources. segments_write goes through the prevod-core command layer as one transaction, always Draft, returns new QA issues; export refuses with blocking QA issues unless force. Pick the MCP crate the architecture names; if none, the smallest maintained one, and log the choice in the decision log. | Integration test driving the server over stdio: open a corpus file, query, write drafts, qa, undo, export byte-correct; agent path can never produce Confirmed | In review |
+| T-029 | MCP packages: `project_open` accepts SDLPPX (via prevod-pkg) as well as XLIFF-family files; `export` on a package project writes the SDLRPX return package (only changed files replaced, backup first, architecture 7.7). Same Draft-only and blocker rules as T-026. | Integration test over stdio: open synthetic SDLPPX, write drafts, export SDLRPX; unchanged entries byte-identical | Ready |
 | T-027 | `SKILL.md`, `llms.txt` (architecture 5.3) and a GBNF grammar for the inline-tag syntax. Only describe what the code does. | Files present; a test checks every MCP tool named in SKILL.md exists | Ready |
 | T-028 | prevod-mt: provider trait with Ollama (local) and an OpenAI-compatible endpoint; cost guard (token/char estimate before a batch); `prevod pretranslate <file> --tm --term --provider` writing Draft only. No API keys in code or tests; tests use a local mock HTTP server. | Tests: pretranslate on corpus writes only Draft, tags preserved, estimate printed before any request | Ready |
 
@@ -85,6 +86,8 @@ Spec: docs/architecture.md 5 (MCP and CLI), 4.7 (MT providers). New crates: prev
 | M-012 | Update README draft and posts with real Phase 1 numbers from PM (44 tests, 25 corpus files, formats); week-2 post draft. | marketing/README-draft.md, marketing/posts/2026-12-13.md | Done |
 
 ## Decision log
+
+- 2026-12-07: MCP server uses `rmcp` (official Rust MCP SDK, 3.12), chosen in T-026 (reasoning in PR #15). Packages in project_open/export split out as T-029 and done before T-027 so SKILL.md documents the finished behavior.
 
 - 2026-12-07: T-021 met 4.4 at 100k and 1M but missed 5M (p50 128 / p95 218 ms vs 40 / 120). Accepted coder proposal: T-025 moves candidate retrieval to tantivy, the fallback architecture 4.4 names. Phase 3 coding (T-026..T-028) starts before the Phase 2 gate for the same reason Phase 2 did: the gate needs humans (OmegaT comparison, blind review). Owner may veto.
 - 2026-12-07: PRs always target main. #6 (T-024) was opened against task/T-018 and merged into it, #5 then closed unmerged; both landed via #9, merged by the PM because the merger was out of quota (both had reviewer APPROVED).
