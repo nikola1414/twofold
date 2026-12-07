@@ -38,6 +38,8 @@ pub struct Hit {
     /// Byte range of the match in the searched text.
     pub span: (usize, usize),
     pub source: String,
+    /// The matched term itself is forbidden.
+    pub forbidden: bool,
     pub targets: Vec<Term>,
 }
 
@@ -116,6 +118,7 @@ impl Termbase {
                         hits.push(Hit {
                             span: (window[0].0, last.0 + last.1.len()),
                             source: term.text.clone(),
+                            forbidden: term.forbidden,
                             targets: targets.clone(),
                         });
                     }

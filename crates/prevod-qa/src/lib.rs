@@ -1,7 +1,8 @@
 //! prevod-qa: QA checks as pure functions (architecture 4.6).
 //!
 //! `check(source, target, ctx)` returns every issue for one segment.
-//! Version 1 so far: tag mismatch/order and number mismatch.
+//! Version 1 set except spelling. `inconsistent` and `length` need more than one
+//! segment's runs, so callers run them separately.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -29,12 +30,231 @@ pub struct Issue {
 pub struct Ctx {
     pub src_lang: String,
     pub tgt_lang: String,
+    /// Glossary for the term checks; empty means no term checks.
+    pub terms: prevod_term::Termbase,
 }
 
+/// Per-segment checks. An empty target only reports `untranslated`.
 pub fn check(source: &RichText, target: &RichText, ctx: &Ctx) -> Vec<Issue> {
+    if text(target).trim().is_empty() {
+        return untranslated(source);
+    }
     let mut out = tags(source, target);
     out.extend(numbers(source, target, ctx));
+    out.extend(same_as_source(source, target));
+    out.extend(spaces(source, target));
+    out.extend(end_punctuation(source, target));
+    out.extend(terms(source, target, ctx));
     out
+}
+
+/// Plain text of the runs, tags dropped.
+pub fn text(rt: &RichText) -> String {
+    rt.iter()
+        .filter_map(|r| match r {
+            Run::Text(t) => Some(t.as_str()),
+            Run::Tag { .. } => None,
+        })
+        .collect()
+}
+
+pub fn untranslated(source: &RichText) -> Vec<Issue> {
+    if text(source).trim().is_empty() {
+        return vec![];
+    }
+    vec![issue(
+        "untranslated",
+        Severity::Warning,
+        "segment is not translated".into(),
+    )]
+}
+
+/// Target identical to a source that has letters (codes and numbers may stay as is).
+pub fn same_as_source(source: &RichText, target: &RichText) -> Vec<Issue> {
+    let (s, t) = (text(source), text(target));
+    if s.trim() == t.trim() && s.chars().any(char::is_alphabetic) {
+        return vec![issue(
+            "same-as-source",
+            Severity::Warning,
+            "target is the same as the source".into(),
+        )];
+    }
+    vec![]
+}
+
+/// Double spaces in the target; leading/trailing whitespace that differs from the source.
+pub fn spaces(source: &RichText, target: &RichText) -> Vec<Issue> {
+    let (s, t) = (text(source), text(target));
+    let mut out = Vec::new();
+    if t.contains("  ") && !s.contains("  ") {
+        out.push(Issue {
+            suggestion: Some("use one space".into()),
+            ..issue(
+                "double-space",
+                Severity::Warning,
+                "target has a double space".into(),
+            )
+        });
+    }
+    let lead = |x: &str| x.len() - x.trim_start().len();
+    let trail = |x: &str| x.len() - x.trim_end().len();
+    if (lead(&s) > 0) != (lead(&t) > 0) {
+        out.push(issue(
+            "leading-space",
+            Severity::Warning,
+            "leading whitespace differs from the source".into(),
+        ));
+    }
+    if (trail(&s) > 0) != (trail(&t) > 0) {
+        out.push(issue(
+            "trailing-space",
+            Severity::Warning,
+            "trailing whitespace differs from the source".into(),
+        ));
+    }
+    out
+}
+
+/// Final punctuation mark, with full-width CJK forms folded to ASCII.
+fn end_mark(t: &str) -> Option<char> {
+    let c = t.trim_end().chars().last()?;
+    let c = match c {
+        '\u{3002}' | '\u{ff0e}' => '.',
+        '\u{ff01}' => '!',
+        '\u{ff1f}' => '?',
+        '\u{ff1a}' => ':',
+        '\u{ff1b}' => ';',
+        '\u{2026}' => '.',
+        c => c,
+    };
+    matches!(c, '.' | '!' | '?' | ':' | ';').then_some(c)
+}
+
+pub fn end_punctuation(source: &RichText, target: &RichText) -> Vec<Issue> {
+    let (s, t) = (end_mark(&text(source)), end_mark(&text(target)));
+    if s == t {
+        return vec![];
+    }
+    let show = |c: Option<char>| c.map_or("none".to_string(), |c| format!("'{c}'"));
+    vec![Issue {
+        suggestion: s.map(|c| format!("end with '{c}'")),
+        ..issue(
+            "end-punctuation",
+            Severity::Warning,
+            format!("source ends with {}, target with {}", show(s), show(t)),
+        )
+    }]
+}
+
+/// Missing term: a source term is in the glossary, but none of its allowed target terms
+/// is in the target. Forbidden term: the target uses a term marked forbidden (blocker).
+pub fn terms(source: &RichText, target: &RichText, ctx: &Ctx) -> Vec<Issue> {
+    let tb = &ctx.terms;
+    if tb.concepts.is_empty() {
+        return vec![];
+    }
+    let (s, t) = (text(source), text(target));
+    let found = tb.lookup(&t, &ctx.tgt_lang, &ctx.src_lang);
+    let mut out = Vec::new();
+    for h in tb.lookup(&s, &ctx.src_lang, &ctx.tgt_lang) {
+        let allowed: Vec<&str> = h
+            .targets
+            .iter()
+            .filter(|x| !x.forbidden)
+            .map(|x| x.text.as_str())
+            .collect();
+        if !allowed.is_empty() && !found.iter().any(|f| allowed.contains(&f.source.as_str())) {
+            out.push(Issue {
+                suggestion: Some(format!("use {}", allowed.join(" or "))),
+                ..issue(
+                    "term-missing",
+                    Severity::Warning,
+                    format!(
+                        "term '{}' is not translated with the glossary term",
+                        h.source
+                    ),
+                )
+            });
+        }
+    }
+    for f in found.iter().filter(|f| f.forbidden) {
+        out.push(issue(
+            "term-forbidden",
+            Severity::Blocker,
+            format!("forbidden term '{}' in the target", &t[f.span.0..f.span.1]),
+        ));
+    }
+    out
+}
+
+/// Words of the target the Hunspell dictionary does not know. Words with digits are
+/// skipped (codes, versions). The user supplies the dictionary; none ship with Prevod.
+pub fn spelling(target: &RichText, dict: &spellbook::Dictionary) -> Vec<Issue> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let t = text(target);
+    let mut out = Vec::new();
+    for w in t.unicode_words() {
+        if w.chars().any(|c| c.is_numeric()) || dict.check(w) {
+            continue;
+        }
+        let mut sugg = Vec::new();
+        dict.suggest(w, &mut sugg);
+        out.push(Issue {
+            suggestion: sugg.into_iter().next(),
+            ..issue(
+                "spelling",
+                Severity::Warning,
+                format!("'{w}' may be misspelled"),
+            )
+        });
+    }
+    out
+}
+
+/// Target longer than the limit the file sets, in characters.
+pub fn length(target: &RichText, max: usize) -> Vec<Issue> {
+    let n = text(target).chars().count();
+    if n <= max {
+        return vec![];
+    }
+    vec![issue(
+        "length",
+        Severity::Warning,
+        format!("target has {n} characters, the limit is {max}"),
+    )]
+}
+
+/// Same source text (whitespace and case kept) translated in different ways. Takes
+/// (segment id, source, target) for a whole file; returns one issue per segment
+/// involved, keyed by its id.
+pub fn inconsistent<'a>(
+    segments: impl IntoIterator<Item = (&'a str, &'a RichText, &'a RichText)>,
+) -> Vec<(&'a str, Issue)> {
+    let segs: Vec<(&str, String, String)> = segments
+        .into_iter()
+        .map(|(id, s, t)| (id, text(s).trim().to_string(), text(t)))
+        .filter(|(_, _, t)| !t.trim().is_empty())
+        .collect();
+    let mut first: HashMap<&str, &str> = HashMap::new();
+    let mut mixed = std::collections::HashSet::new();
+    for (_, s, t) in &segs {
+        if *first.entry(s).or_insert(t) != t.as_str() {
+            mixed.insert(s.as_str());
+        }
+    }
+    segs.iter()
+        .filter(|(_, s, _)| mixed.contains(s.as_str()))
+        .map(|(id, s, _)| {
+            (
+                *id,
+                issue(
+                    "inconsistent",
+                    Severity::Warning,
+                    format!("'{s}' is translated in different ways in this file"),
+                ),
+            )
+        })
+        .collect()
 }
 
 fn issue(code: &'static str, severity: Severity, message: String) -> Issue {
@@ -283,7 +503,104 @@ mod tests {
         Ctx {
             src_lang: src.into(),
             tgt_lang: tgt.into(),
+            ..Ctx::default()
         }
+    }
+
+    #[test]
+    fn untranslated_and_same() {
+        let c = ctx("en", "de");
+        assert_eq!(
+            codes(&check(&vec![t("Hi.")], &vec![], &c)),
+            ["untranslated"]
+        );
+        assert_eq!(
+            codes(&check(&vec![t("Hi.")], &vec![t(" ")], &c)),
+            ["untranslated"]
+        );
+        assert!(check(&vec![], &vec![], &c).is_empty());
+        assert_eq!(
+            codes(&same_as_source(&vec![t("Hi.")], &vec![t("Hi.")])),
+            ["same-as-source"]
+        );
+        assert!(same_as_source(&vec![t("4.2")], &vec![t("4.2")]).is_empty());
+    }
+
+    #[test]
+    fn whitespace() {
+        let s = vec![t("A b.")];
+        assert_eq!(codes(&spaces(&s, &vec![t("A  b.")])), ["double-space"]);
+        assert_eq!(codes(&spaces(&s, &vec![t(" A b.")])), ["leading-space"]);
+        assert_eq!(codes(&spaces(&s, &vec![t("A b. ")])), ["trailing-space"]);
+        assert!(spaces(&vec![t(" A ")], &vec![t(" B ")]).is_empty());
+    }
+
+    #[test]
+    fn end_punct() {
+        let p = |s: &str, t2: &str| codes(&end_punctuation(&vec![t(s)], &vec![t(t2)])).len();
+        assert_eq!(p("Open.", "Öffnen."), 0);
+        assert_eq!(p("Open.", "开。"), 0);
+        assert_eq!(p("Open?", "Öffnen."), 1);
+        assert_eq!(p("Open", "Öffnen."), 1);
+        assert_eq!(p("Open.", "Öffnen"), 1);
+    }
+
+    #[test]
+    fn term_checks() {
+        let mut c = ctx("en", "de");
+        c.terms = prevod_term::Termbase::from_csv(
+            "en,de,forbidden
+file,Datei,
+file,File,yes
+",
+        )
+        .unwrap();
+        let s = vec![t("Open the files.")];
+        assert!(terms(&s, &vec![t("Die Dateien öffnen.")], &c).is_empty());
+        assert_eq!(
+            codes(&terms(&s, &vec![t("Das Dokument öffnen.")], &c)),
+            ["term-missing"]
+        );
+        let f = terms(&s, &vec![t("Das File öffnen.")], &c);
+        assert_eq!(codes(&f), ["term-missing", "term-forbidden"]);
+        assert_eq!(f[1].severity, Severity::Blocker);
+        assert!(terms(&s, &vec![t("x")], &ctx("en", "de")).is_empty());
+    }
+
+    #[test]
+    fn spelling_check() {
+        let aff = "SET UTF-8
+TRY esianrtolcdugmphbyfvkwz
+";
+        let dic = "3
+hello
+world
+file
+";
+        let d = spellbook::Dictionary::new(aff, dic).unwrap();
+        assert!(spelling(&vec![t("Hello world 4x4.")], &d).is_empty());
+        let i = spelling(&vec![t("Hello wrld.")], &d);
+        assert_eq!(codes(&i), ["spelling"]);
+        assert_eq!(i[0].suggestion.as_deref(), Some("world"));
+    }
+
+    #[test]
+    fn length_limit() {
+        assert!(length(&vec![t("12345")], 5).is_empty());
+        assert_eq!(codes(&length(&vec![t("123456")], 5)), ["length"]);
+    }
+
+    #[test]
+    fn inconsistency() {
+        let (a, b, x, y) = (
+            vec![t("Save")],
+            vec![t("Close")],
+            vec![t("Speichern")],
+            vec![t("Sichern")],
+        );
+        let segs = [("1", &a, &x), ("2", &b, &x), ("3", &a, &y), ("10", &a, &x)];
+        let ids: Vec<&str> = inconsistent(segs).into_iter().map(|(id, _)| id).collect();
+        assert_eq!(ids, ["1", "3", "10"]);
     }
 
     #[test]

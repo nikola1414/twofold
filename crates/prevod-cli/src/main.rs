@@ -6,12 +6,13 @@ use prevod_core::{Run, State};
 use prevod_xliff::Xliff12;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod pretranslate;
 mod tm;
 
-const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--json]";
+const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]\n       prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]";
 
 fn usage() -> ExitCode {
-    eprintln!("{USAGE}\n{}", tm::USAGE);
+    eprintln!("{USAGE}\n{}\n{}", tm::USAGE, pretranslate::USAGE);
     ExitCode::from(2)
 }
 
@@ -26,7 +27,54 @@ fn main() -> ExitCode {
         .collect();
     let (path, result) = match rest.as_slice() {
         ["inspect", path] => (path, inspect(path, json).map(|o| (o, false))),
-        ["qa", path] => (path, qa(path, json)),
+        ["qa", opts @ ..] => {
+            // One file plus optional `--term <file>` and `--dict <file>`, any order.
+            let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);
+            let mut skip = false;
+            let files: Vec<&&str> = opts
+                .iter()
+                .filter(|a| {
+                    let s = skip;
+                    skip = **a == "--term" || **a == "--dict";
+                    !s && !skip
+                })
+                .collect();
+            let [path] = files.as_slice() else {
+                return usage();
+            };
+            (*path, qa(path, flag("--term"), flag("--dict"), json))
+        }
+        ["pretranslate", file, opts @ ..] => {
+            let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);
+            let Some(provider) = flag("--provider") else {
+                return usage();
+            };
+            if flag("--out").is_some_and(|o| o == *file) {
+                eprintln!("prevod: --out must not be the source file");
+                return ExitCode::from(2);
+            }
+            let args = pretranslate::Args {
+                file,
+                provider,
+                out: flag("--out"),
+                endpoint: flag("--endpoint"),
+                tm: flag("--tm"),
+                term: flag("--term"),
+                style: flag("--styleguide"),
+                dry_run: opts.contains(&"--dry-run"),
+            };
+            (file, pretranslate::run(args).map(|o| (o, false)))
+        }
+        ["mcp", opts @ ..] => {
+            let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);
+            return match mcp(flag("--tm"), flag("--term"), flag("--styleguide")) {
+                Ok(()) => ExitCode::SUCCESS,
+                Err(e) => {
+                    eprintln!("prevod mcp: {e}");
+                    ExitCode::FAILURE
+                }
+            };
+        }
         ["tm", sub @ ..] => match tm::run(sub, json) {
             Err(None) => return usage(),
             r => (
@@ -57,21 +105,74 @@ fn load(path: &str) -> Result<Xliff12, String> {
     Xliff12::parse(bytes).map_err(|e| e.0)
 }
 
-/// Run QA on every segment that has a target. Returns the report and whether any blocker was found.
-fn qa(path: &str, json: bool) -> Result<(String, bool), String> {
+/// MCP server on stdio until the client disconnects.
+fn mcp(tm: Option<&str>, term: Option<&str>, style: Option<&str>) -> Result<(), String> {
+    let cfg = prevod_mcp::Config {
+        tm: tm.map(tm::open_existing).transpose()?,
+        terms: term.map(load_terms).transpose()?.unwrap_or_default(),
+        styleguide: style
+            .map(|p| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}")))
+            .transpose()?
+            .unwrap_or_default(),
+    };
+    prevod_mcp::serve(cfg)
+}
+
+/// A glossary file: `.csv` by extension, else TBX.
+fn load_terms(path: &str) -> Result<prevod_term::Termbase, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
+    let tb = if path.to_ascii_lowercase().ends_with(".csv") {
+        let text = String::from_utf8(bytes).map_err(|e| format!("{path}: {e}"))?;
+        prevod_term::Termbase::from_csv(&text)
+    } else {
+        prevod_term::Termbase::from_tbx(&bytes)
+    };
+    tb.map_err(|e| format!("{path}: {}", e.0))
+}
+
+/// Run QA on every segment. Returns the report and whether any blocker was found.
+fn qa(
+    path: &str,
+    term: Option<&str>,
+    dict: Option<&str>,
+    json: bool,
+) -> Result<(String, bool), String> {
+    let terms = term.map(load_terms).transpose()?.unwrap_or_default();
+    // Hunspell pair: `x.dic` with `x.aff` next to it.
+    let dict = dict
+        .map(|d| {
+            let aff = std::path::Path::new(d).with_extension("aff");
+            let read = |p: &std::path::Path| {
+                std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
+            };
+            spellbook::Dictionary::new(&read(&aff)?, &read(d.as_ref())?)
+                .map_err(|e| format!("{d}: {e}"))
+        })
+        .transpose()?;
     let doc = load(path)?;
     let ctx = prevod_qa::Ctx {
         src_lang: doc.src_lang.clone().unwrap_or_default(),
         tgt_lang: doc.tgt_lang.clone().unwrap_or_default(),
+        terms,
     };
+    let none = Vec::new();
     let mut found = Vec::new();
     for seg in &doc.segments {
-        if let Some(target) = &seg.target {
-            for issue in prevod_qa::check(&seg.source, target, &ctx) {
-                found.push((seg.id.as_str(), issue));
-            }
+        let target = seg.target.as_ref().unwrap_or(&none);
+        let mut issues = prevod_qa::check(&seg.source, target, &ctx);
+        if let Some(d) = &dict {
+            issues.extend(prevod_qa::spelling(target, d));
         }
+        if let Some(max) = seg.max_len {
+            issues.extend(prevod_qa::length(target, max));
+        }
+        found.extend(issues.into_iter().map(|i| (seg.id.as_str(), i)));
     }
+    let all = doc
+        .segments
+        .iter()
+        .map(|s| (s.id.as_str(), &s.source, s.target.as_ref().unwrap_or(&none)));
+    found.extend(prevod_qa::inconsistent(all));
     let blockers = found
         .iter()
         .any(|(_, i)| i.severity == prevod_qa::Severity::Blocker);
