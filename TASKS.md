@@ -5,7 +5,7 @@ Only the owner of a task changes its status (PM may change any).
 
 ## Current phase: Phase 1 code complete, gate waiting on owner's reimport testers. Phase 2 coding in parallel. Phase 0 owner-driven.
 
-## Code (owner: coder, reviewed by #w1-15)
+## Code (owner: coder #w1-19, reviewed by #w1-21)
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
@@ -32,7 +32,7 @@ Spec: docs/architecture.md 4.4 (TM and fuzzy matching), 4.5 (terminology), 4.6 (
 |---|---|---|---|
 | T-015 | prevod-tm storage + TMX: streaming TMX 1.4b import (quick-xml) into SQLite (`rusqlite`, bundled feature) with source, target, both languages, metadata (client, domain, date), normalized source (lowercase, numbers and tags as placeholders). TMX export. Inline TMX tags (bpt/ept/ph/it) map to opaque Run::Tag. Synthetic TMX files in `corpus/synthetic/tmx/` (+ generator). | Import->export->import keeps every entry; malformed TMX errors, never panics | Done |
 | T-016 | prevod-tm retrieval: inverted index of character trigrams over normalized source; top-50 candidates per query. Index stored in SQLite (or alongside); built during import. | Unit tests: exact and near matches are in the top 50; unrelated text is not | Done |
-| T-017 | prevod-tm scoring: word-level Levenshtein normalized to 0-100; penalties tag diff -1, number diff -1, case/punctuation-only -1; 101% when exact and same context (prev/next source); match bands 101/100/95-99/85-94/75-84, nothing under 75 by default; word diff output. Words via unicode-segmentation, CJK by character. | Table-driven tests for each penalty, band and CJK | In progress |
+| T-017 | prevod-tm scoring: word-level Levenshtein normalized to 0-100; penalties tag diff -1, number diff -1, case/punctuation-only -1; 101% when exact and same context (prev/next source); match bands 101/100/95-99/85-94/75-84, nothing under 75 by default; word diff output. Words via unicode-segmentation, CJK by character. | Table-driven tests for each penalty, band and CJK | Ready |
 | T-018 | CLI: `prevod tm import <file.tmx> --name <tm>`, `prevod tm lookup "<text>" --tm <tm> [--json]`, `prevod tm export`. TM storage location: a per-user data dir (std or `dirs`-style logic, no new crate if avoidable). | CLI tests on synthetic TMX | Ready |
 | T-019 | prevod-term: TBX (v2 and v3 basic) and CSV import; stem-aware lookup with `rust-stemmers`, exact fallback; forbidden terms (TBX administrativeStatus / CSV column). | Tests: stemmed hit ("files" finds "file"), forbidden flag | Ready |
 | T-020 | Full QA set per architecture 4.6 (except spelling): missing/forbidden term (via prevod-term), untranslated, target same as source, double/leading/trailing spaces, end punctuation mismatch, length limit when the file defines one (maxwidth / size-unit), inconsistent translations across the file. `prevod qa` gains `--term <file>`. | Unit test per check; corpus run has no false blockers | Ready |
@@ -41,7 +41,15 @@ Spec: docs/architecture.md 4.4 (TM and fuzzy matching), 4.5 (terminology), 4.6 (
 | T-024 | TM context for 101% matches: on TMX import read x-context-pre / x-context-post props (and Trados-style context if present), store per entry; lookup compares with the query segment's prev/next source and passes same_context to score(). Do after T-018. | Test: same text with matching context scores 101, without 100 | Ready |
 | T-022 | Spelling check via `spellbook` with Hunspell dictionaries the user supplies (path setting); no dictionaries committed. | Test with a tiny synthetic .dic/.aff | Ready |
 
-## Marketing (owner: marketing)
+## Chores (owner: chore coder #w1-20, reviewed by #w1-21)
+
+| ID | Task | Done when | Status |
+|---|---|---|---|
+| C-001 | Root README.md adapted from marketing/README-draft.md: what it is, status (pre-alpha, private), honest limitations, how to build and test (`cargo test --all`), crate list. No install instructions for binaries that do not exist, no claims beyond what the code does. | README.md merged | Ready |
+| C-002 | `.github/pull_request_template.md` (What, How tested, checklist: fmt/clippy/test green, no real customer data, no AI attribution, task ID in title). CI: add `concurrency` with cancel-in-progress per ref, and `Swatinem/rust-cache@v2` to cut Actions minutes. | Template present; CI green on the PR | Ready |
+| C-003 | `.github/dependabot.yml` for cargo and github-actions, weekly, max 3 open PRs. | File merged, YAML valid | Ready |
+
+## Marketing (owner: marketing; PAUSED, no pane assigned)
 
 | ID | Task | Deliverable | Status |
 |---|---|---|---|
@@ -65,6 +73,8 @@ Spec: docs/architecture.md 4.4 (TM and fuzzy matching), 4.5 (terminology), 4.6 (
 | M-012 | Update README draft and posts with real Phase 1 numbers from PM (44 tests, 25 corpus files, formats); week-2 post draft. | marketing/README-draft.md, marketing/posts/2026-12-13.md | Done |
 
 ## Decision log
+
+- 2026-12-07: Team changed (owner): coder = Claude Code Opus 5.5 low effort (#w1-19), chore coder + GitHub merger = Antigravity (#w1-20), reviewer = Antigravity (#w1-21). Marketing paused. Code moves to private GitHub repo nikola1414/prevod; every change reaches main via PR, merge commits only, merged by #w1-20 after reviewer APPROVED comment + green CI. PR CI runs ubuntu only, main runs all three OSes, to save private-repo Actions minutes. T-017 had a branch but no commits; reset to Ready.
 
 - 2026-12-06: T-016 lookup at 1M entries measured p50 31 ms vs the 15 ms target (100k: 3.4 ms, within target). Accepted as a known gap; tuning belongs to T-021. Phase 2 gate cannot pass until the 4.4 targets are met.
 

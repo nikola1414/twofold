@@ -5,13 +5,27 @@ Read your role file in `roles/` before doing anything.
 
 ## Roster (wmux panes in this workspace)
 
-| Role | Agent | wmux pane | Role file |
-|---|---|---|---|
-| Project manager (PM) | Claude Code | `#w1-6` | roles/pm.md |
-| Coder | Claude Code | `#w1-14` | roles/coder.md |
-| Marketing manager | Claude Code | `#w1-18` | roles/marketing.md |
-| Reviewer (of the coder) | Antigravity | `#w1-15` | roles/reviewer.md |
-| Owner (human) | - | - | only via NEEDS-HUMAN.md |
+| Role | Agent | wmux pane | Worktree | Role file |
+|---|---|---|---|---|
+| Project manager (PM) | Claude Code | `#w1-6` | `translation-tool` (main) | roles/pm.md |
+| Coder (main features) | Claude Code, Opus 5.5 low effort | `#w1-19` | `translation-tool-coder` | roles/coder.md |
+| Chore coder + GitHub (merges PRs) | Antigravity | `#w1-20` | `prevod-chore` | roles/chore.md |
+| Reviewer | Antigravity | `#w1-21` | `prevod-review` | roles/reviewer.md |
+| Owner (human) | - | - | - | only via NEEDS-HUMAN.md |
+
+Marketing has no pane right now; its tasks are paused (roles/marketing.md kept for later).
+All worktrees live in `C:\Users\novi\Desktop\`.
+
+## GitHub
+
+Private repo: `https://github.com/nikola1414/prevod` (remote `origin`). It stays private; never change visibility.
+
+- Nobody pushes to `main`. Every change reaches main through a pull request.
+- Branch names: `task/<ID>` (coder), `chore/<ID>` (chore coder), `pm/<date>-<slug>` (PM board/docs).
+- A PR merges only when: CI is green AND the reviewer posted `APPROVED` on it (code PRs). PM board/docs PRs (`pm/*`) need CI only.
+- Only the chore coder (`#w1-20`) merges, with `gh pr merge <n> --merge --delete-branch` (merge commit, never squash or rebase: local main must stay fast-forwardable).
+- All agents use the same GitHub account, so GitHub "Approve" is impossible on our own PRs. The reviewer's verdict is a PR comment whose first line is `APPROVED` or `CHANGES REQUESTED`.
+- PR title: `<ID>: <summary>`. PR body: what changed, how it was tested, `Closes` nothing (no issues yet).
 
 ## Project docs
 
@@ -25,14 +39,16 @@ Read your role file in `roles/` before doing anything.
 
 ## How to talk to each other
 
-Use the wmux tool `send_message` with `to` set to the pane tag, e.g. `to: "#w1-15"`.
-Keep messages short and always start with the task ID, e.g. `T-004 READY FOR REVIEW: branch task/T-004`.
+Use the wmux tool `send_message` with `to` set to the pane tag, e.g. `to: "#w1-21"`.
+Keep messages short and always start with the task ID.
 Do not post to channels; `send_message` is what wakes the other agent up.
 If a tool for wmux is not loaded, load it with ToolSearch `select:mcp__wmux__send_message`.
 
 Message types:
-- `<ID> READY FOR REVIEW: branch <name>` - coder -> reviewer
-- `<ID> APPROVED` / `<ID> CHANGES REQUESTED: see reviews/<ID>.md` - reviewer -> coder (cc PM)
+- `<ID> READY FOR REVIEW: PR #<n>` - coder or chore coder -> reviewer
+- `<ID> APPROVED: PR #<n>` - reviewer -> author, chore coder (#w1-20) and PM
+- `<ID> CHANGES REQUESTED: PR #<n>` - reviewer -> author and PM
+- `<ID> MERGED: PR #<n>` - chore coder -> author and PM
 - `<ID> DONE` / `<ID> BLOCKED: <reason>` - anyone -> PM
 - `<ID> ASSIGNED` - PM -> worker
 
@@ -40,10 +56,10 @@ Message types:
 
 1. Only work on tasks assigned to you in TASKS.md. Need something else? Ask the PM.
 2. Stay inside version-1 scope (docs/idea.md "Not in scope"). No new features outside the plan.
-3. Never use emoji anywhere (files, commits, messages).
-4. Git commits: never add "Co-Authored-By: Claude" or any AI attribution.
-5. Never push to a remote, publish, post online, sign up for anything, or spend money. Drafts go to files; the owner publishes.
+3. Never use emoji anywhere (files, commits, messages, PRs).
+4. Git commits and PRs: never add "Co-Authored-By: Claude", "Generated with", or any AI attribution.
+5. The only allowed remote action is pushing non-main branches to `origin` and opening/commenting/merging PRs there. Never push to main, never make the repo public, never publish packages, post online, sign up for anything, or spend money. Drafts go to files; the owner publishes.
 6. Never commit customer or confidential translation data. Corpus files are synthetic or explicitly public.
 7. When blocked on the human, add an entry to NEEDS-HUMAN.md, tell the PM, then move to your next task. Do not wait idle.
-8. Keep TASKS.md status of your own tasks current.
-9. Folders: the coder works in its own worktree `C:\Users\novi\Desktop\translation-tool-coder`; the reviewer tests in `C:\Users\novi\Desktop\prevod-review`; the main folder `translation-tool` stays on `main` and holds docs, TASKS.md, NEEDS-HUMAN.md, marketing/, reviews/. Never switch branches in the main folder. So: the coder stages only code paths (`git add crates corpus Cargo.toml Cargo.lock .github LICENSE`), never `git add -A`. Reviewer stages only `reviews/`. Marketing never commits. TASKS.md, NEEDS-HUMAN.md, docs/, roles/ and marketing/ are committed only by the PM, on main.
+8. Keep TASKS.md status of your own tasks current (edit it in the main folder; the PM commits it).
+9. Folders: each agent works only in its own worktree (see roster). The main folder `translation-tool` stays on `main`; never switch branches there. Start every branch from a fresh `origin/main`: `git fetch origin && git switch -c <branch> origin/main`. Stage explicit paths, never `git add -A`. TASKS.md, NEEDS-HUMAN.md, docs/, roles/ and marketing/ are changed in PRs only by the PM.

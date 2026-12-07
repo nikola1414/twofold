@@ -18,6 +18,7 @@ Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick 
 - [ ] Draft for later, not to post yet: marketing/posts/rust-lossless-draft.md (M-011 r/rust post). Needs the repo URL; post only after you decide timing.
 - [ ] Phase 2 started before the Phase 1 gate (decision log in TASKS.md). Veto here if you want the team to wait.
 - [ ] Phase 2 gate, later: install OmegaT for the benchmark comparison, and find 3 translators for a blind review of fuzzy match scores.
-- [ ] Create the GitHub org/repo (e.g. `prevod-app`) and tell the PM the URL when you want code pushed.
 
 ## Done
+
+- [x] GitHub repo: owner asked the PM (2026-12-07) to create a private repo and work via PRs. Created as nikola1414/prevod (private). If you want branch protection enforced by GitHub (not just by team rules) on a private repo, that needs GitHub Pro or a public repo.
