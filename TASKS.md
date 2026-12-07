@@ -56,7 +56,7 @@ Spec: docs/architecture.md 5 (MCP and CLI), 4.7 (MT providers). New crates: prev
 
 | T-030 | Phase 3 gate harness: `bench/agent-gate` runs pretranslate (T-028) over the synthetic corpus plus a synthetic ~2,000-word job and reports the share of agent-drafted segments with zero tag or number QA errors, and whether the SDLRPX/XLIFF reimport is clean (byte checks from T-004/T-008). Provider is a CLI flag; with no local Ollama the run is skipped with a message and the mock provider proves the harness works. Results to `bench/agent-gate.md`. | Harness runs in CI with the mock provider; real-model run documented or listed in NEEDS-HUMAN | Done |
 
-| T-032 | Close T-028 gaps: API key from the OS keychain per architecture 8 (`keyring`), PREVOD_API_KEY env stays as override, `prevod mt set-key` stores it, key never printed or logged; `prevod pretranslate` on SDLPPX writes SDLRPX via the T-029 package path. | Tests for both; keychain behind a trait with an in-memory fake | Ready |
+| T-032 | Close T-028 gaps: API key from the OS keychain per architecture 8 (`keyring`), PREVOD_API_KEY env stays as override, `prevod mt set-key` stores it, key never printed or logged; `prevod pretranslate` on SDLPPX writes SDLRPX via the T-029 package path. | Tests for both; keychain behind a trait with an in-memory fake | In review |
 
 ### Phase 4 - Editor app (started before the Phase 3 gate)
 
@@ -66,7 +66,7 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 |---|---|---|---|
 | T-031 | prevod-app skeleton: Tauri 2 app that opens an XLIFF-family file or SDLPPX through prevod-core/prevod-pkg and shows the two-column segment editor (source / target / state / match %) read-only. Keep the Tauri build out of the default `cargo test --all` if it needs system web libs CI lacks; document how to run it. | App builds and runs on Windows; a Rust-side test covers the command that loads segments | In review |
 
-| T-033 | Editing in the app: type a target, Ctrl+Enter confirms and moves to the next segment (human command, Origin::Human, so it may set Confirmed), copy source, insert tag, undo; Save writes through the lossless writer (and SDLRPX for packages, backup first). Keyboard flow per architecture 4.8. All logic in crates/prevod-app (tested); the UI only calls commands. | Tests in prevod-app: confirm sets Confirmed via the human path; edit + save of a corpus file changes only that span; package save keeps unchanged entries byte-identical | Ready |
+| T-033 | Editing in the app: type a target, Ctrl+Enter confirms and moves to the next segment (human command, Origin::Human, so it may set Confirmed), copy source, insert tag, undo; Save writes through the lossless writer (and SDLRPX for packages, backup first). Keyboard flow per architecture 4.8. All logic in crates/prevod-app (tested); the UI only calls commands. | Tests in prevod-app: confirm sets Confirmed via the human path; edit + save of a corpus file changes only that span; package save keeps unchanged entries byte-identical | In review |
 | T-034 | Side panels: memory matches (top 5 with score and word diff, Ctrl+1..5 inserts), glossary hits, QA issues for the current segment and a "next issue" key. Reuses prevod-tm / prevod-term / prevod-qa; TM and glossary chosen via a project settings file. | Tests for the commands behind each panel | Ready |
 
 ## Chores (owner: chore coder #w1-20, reviewed by #w1-21)
