@@ -64,7 +64,10 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| T-031 | prevod-app skeleton: Tauri 2 app that opens an XLIFF-family file or SDLPPX through prevod-core/prevod-pkg and shows the two-column segment editor (source / target / state / match %) read-only. Keep the Tauri build out of the default `cargo test --all` if it needs system web libs CI lacks; document how to run it. | App builds and runs on Windows; a Rust-side test covers the command that loads segments | Ready |
+| T-031 | prevod-app skeleton: Tauri 2 app that opens an XLIFF-family file or SDLPPX through prevod-core/prevod-pkg and shows the two-column segment editor (source / target / state / match %) read-only. Keep the Tauri build out of the default `cargo test --all` if it needs system web libs CI lacks; document how to run it. | App builds and runs on Windows; a Rust-side test covers the command that loads segments | In review |
+
+| T-033 | Editing in the app: type a target, Ctrl+Enter confirms and moves to the next segment (human command, Origin::Human, so it may set Confirmed), copy source, insert tag, undo; Save writes through the lossless writer (and SDLRPX for packages, backup first). Keyboard flow per architecture 4.8. All logic in crates/prevod-app (tested); the UI only calls commands. | Tests in prevod-app: confirm sets Confirmed via the human path; edit + save of a corpus file changes only that span; package save keeps unchanged entries byte-identical | Ready |
+| T-034 | Side panels: memory matches (top 5 with score and word diff, Ctrl+1..5 inserts), glossary hits, QA issues for the current segment and a "next issue" key. Reuses prevod-tm / prevod-term / prevod-qa; TM and glossary chosen via a project settings file. | Tests for the commands behind each panel | Ready |
 
 ## Chores (owner: chore coder #w1-20, reviewed by #w1-21)
 
