@@ -60,7 +60,7 @@ fn flatten(nodes: &[Node], out: &mut RichText) {
                     format!(r#"<g id="{id}">"#),
                 ));
                 flatten(kids, out);
-                out.push(tag(TagKind::Close, "", "</g>".into()));
+                out.push(tag(TagKind::Close, &id.to_string(), "</g>".into()));
             }
         }
     }

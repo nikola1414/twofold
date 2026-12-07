@@ -6,6 +6,8 @@
 
 use serde_json::{Value, json};
 
+pub mod job;
+
 #[derive(Debug)]
 pub struct Error(pub String);
 

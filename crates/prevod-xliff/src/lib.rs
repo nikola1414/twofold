@@ -174,6 +174,8 @@ pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
     let mut r = Reader::from_reader(inner);
     let mut out = Vec::new();
     let mut text: Option<Range<usize>> = None;
+    // Ids of open g/mrk/pc, so each close tag carries its pair's id (`{/id}`, never `{/}`).
+    let mut open: Vec<Option<String>> = Vec::new();
     let flush = |text: &mut Option<Range<usize>>, out: &mut RichText| -> Result<(), Error> {
         if let Some(t) = text.take() {
             let raw = std::str::from_utf8(&inner[t])?;
@@ -203,13 +205,17 @@ pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
             }
             Event::Empty(e) => {
                 flush(&mut text, &mut out)?;
-                tag(TagKind::Standalone, attr(&e, "id"), after, &mut out);
+                // XLIFF 2 <ec startRef="3"/> belongs to <sc id="3"/>: label it by that id.
+                let id = attr(&e, "id").or_else(|| attr(&e, "startRef"));
+                tag(TagKind::Standalone, id, after, &mut out);
             }
             Event::Start(e) => {
                 flush(&mut text, &mut out)?;
                 let name = e.local_name().as_ref().to_string();
                 if matches!(name.as_str(), "g" | "mrk" | "pc") {
-                    tag(TagKind::Open, attr(&e, "id"), after, &mut out);
+                    let id = attr(&e, "id");
+                    open.push(id.clone());
+                    tag(TagKind::Open, id, after, &mut out);
                 } else {
                     // bpt/ept/ph/it/sub carry native code: one opaque tag.
                     r.read_to_end(e.name())?;
@@ -224,7 +230,7 @@ pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
             }
             Event::End(_) => {
                 flush(&mut text, &mut out)?;
-                tag(TagKind::Close, None, after, &mut out);
+                tag(TagKind::Close, open.pop().flatten(), after, &mut out);
             }
             _ => {
                 flush(&mut text, &mut out)?;

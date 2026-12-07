@@ -9,3 +9,15 @@ publish = false
 log = "0.4"
 prevod-core = { path = "../crates/prevod-core" }
 prevod-tm = { path = "../crates/prevod-tm" }
+prevod-mt = { path = "../crates/prevod-mt" }
+prevod-xliff = { path = "../crates/prevod-xliff" }
+prevod-qa = { path = "../crates/prevod-qa" }
+prevod-pkg = { path = "../crates/prevod-pkg" }
+
+[[bin]]
+name = "prevod-bench"
+path = "src/main.rs"
+
+[[bin]]
+name = "agent-gate"
+path = "src/agent_gate.rs"

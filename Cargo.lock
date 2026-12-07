@@ -1057,7 +1057,11 @@ version = "0.1.0"
 dependencies = [
  "log",
  "prevod-core",
+ "prevod-mt",
+ "prevod-pkg",
+ "prevod-qa",
  "prevod-tm",
+ "prevod-xliff",
 ]
 
 [[package]]
@@ -1101,6 +1105,11 @@ dependencies = [
 name = "prevod-mt"
 version = "0.1.0"
 dependencies = [
+ "prevod-core",
+ "prevod-qa",
+ "prevod-term",
+ "prevod-tm",
+ "prevod-xliff",
  "serde_json",
  "ureq",
 ]
