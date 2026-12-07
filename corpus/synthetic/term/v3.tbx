@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<tbx type="TBX-Basic" style="dca" xml:lang="en" xmlns="urn:iso:std:iso:30042:ed-2">
+ <tbxHeader><fileDesc><sourceDesc><p>Synthetic</p></sourceDesc></fileDesc></tbxHeader>
+ <text><body>
+  <conceptEntry id="c1">
+   <langSec xml:lang="en-US"><termSec><term>user account</term></termSec></langSec>
+   <langSec xml:lang="fr-FR">
+    <termSec><term>compte utilisateur</term><termNote type="administrativeStatus">preferred</termNote></termSec>
+    <termSec><term>compte usager</term><termNote type="administrativeStatus">forbidden</termNote></termSec>
+   </langSec>
+  </conceptEntry>
+ </body></text>
+</tbx>
