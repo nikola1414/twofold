@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<martif type="TBX" xml:lang="en">
+ <martifHeader><fileDesc><sourceDesc><p>Synthetic</p></sourceDesc></fileDesc></martifHeader>
+ <text><body>
+  <termEntry id="c1">
+   <langSet xml:lang="en"><tig><term>file</term></tig></langSet>
+   <langSet xml:lang="de">
+    <tig><term>Datei</term></tig>
+    <tig><term>File</term><termNote type="administrativeStatus">forbiddenTerm-admn-sts</termNote></tig>
+   </langSet>
+  </termEntry>
+  <termEntry id="c2">
+   <langSet xml:lang="en"><ntig><termGrp><term>save &amp; close</term></termGrp></ntig></langSet>
+   <langSet xml:lang="de"><ntig><termGrp><term>speichern und schließen</term></termGrp></ntig></langSet>
+  </termEntry>
+ </body></text>
+</martif>
