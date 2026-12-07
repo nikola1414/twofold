@@ -7,3 +7,5 @@ license.workspace = true
 [dependencies]
 prevod-core = { path = "../prevod-core" }
 prevod-term = { path = "../prevod-term" }
+spellbook = "0.4.2"
+unicode-segmentation = "1"

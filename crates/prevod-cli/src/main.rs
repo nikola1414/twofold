@@ -8,7 +8,7 @@ use unicode_segmentation::UnicodeSegmentation;
 
 mod tm;
 
-const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--json]";
+const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]";
 
 fn usage() -> ExitCode {
     eprintln!("{USAGE}\n{}", tm::USAGE);
@@ -26,9 +26,22 @@ fn main() -> ExitCode {
         .collect();
     let (path, result) = match rest.as_slice() {
         ["inspect", path] => (path, inspect(path, json).map(|o| (o, false))),
-        ["qa", path] => (path, qa(path, None, json)),
-        ["qa", path, "--term", term] | ["qa", "--term", term, path] => {
-            (path, qa(path, Some(term), json))
+        ["qa", opts @ ..] => {
+            // One file plus optional `--term <file>` and `--dict <file>`, any order.
+            let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);
+            let mut skip = false;
+            let files: Vec<&&str> = opts
+                .iter()
+                .filter(|a| {
+                    let s = skip;
+                    skip = **a == "--term" || **a == "--dict";
+                    !s && !skip
+                })
+                .collect();
+            let [path] = files.as_slice() else {
+                return usage();
+            };
+            (*path, qa(path, flag("--term"), flag("--dict"), json))
         }
         ["tm", sub @ ..] => match tm::run(sub, json) {
             Err(None) => return usage(),
@@ -73,8 +86,24 @@ fn load_terms(path: &str) -> Result<prevod_term::Termbase, String> {
 }
 
 /// Run QA on every segment. Returns the report and whether any blocker was found.
-fn qa(path: &str, term: Option<&str>, json: bool) -> Result<(String, bool), String> {
+fn qa(
+    path: &str,
+    term: Option<&str>,
+    dict: Option<&str>,
+    json: bool,
+) -> Result<(String, bool), String> {
     let terms = term.map(load_terms).transpose()?.unwrap_or_default();
+    // Hunspell pair: `x.dic` with `x.aff` next to it.
+    let dict = dict
+        .map(|d| {
+            let aff = std::path::Path::new(d).with_extension("aff");
+            let read = |p: &std::path::Path| {
+                std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
+            };
+            spellbook::Dictionary::new(&read(&aff)?, &read(d.as_ref())?)
+                .map_err(|e| format!("{d}: {e}"))
+        })
+        .transpose()?;
     let doc = load(path)?;
     let ctx = prevod_qa::Ctx {
         src_lang: doc.src_lang.clone().unwrap_or_default(),
@@ -86,6 +115,9 @@ fn qa(path: &str, term: Option<&str>, json: bool) -> Result<(String, bool), Stri
     for seg in &doc.segments {
         let target = seg.target.as_ref().unwrap_or(&none);
         let mut issues = prevod_qa::check(&seg.source, target, &ctx);
+        if let Some(d) = &dict {
+            issues.extend(prevod_qa::spelling(target, d));
+        }
         if let Some(max) = seg.max_len {
             issues.extend(prevod_qa::length(target, max));
         }

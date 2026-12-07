@@ -15,3 +15,4 @@ prevod-qa = { path = "../prevod-qa" }
 prevod-tm = { path = "../prevod-tm" }
 prevod-term = { path = "../prevod-term" }
 unicode-segmentation = "1"
+spellbook = "0.4"

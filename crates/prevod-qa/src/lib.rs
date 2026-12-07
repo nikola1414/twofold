@@ -187,6 +187,30 @@ pub fn terms(source: &RichText, target: &RichText, ctx: &Ctx) -> Vec<Issue> {
     out
 }
 
+/// Words of the target the Hunspell dictionary does not know. Words with digits are
+/// skipped (codes, versions). The user supplies the dictionary; none ship with Prevod.
+pub fn spelling(target: &RichText, dict: &spellbook::Dictionary) -> Vec<Issue> {
+    use unicode_segmentation::UnicodeSegmentation;
+    let t = text(target);
+    let mut out = Vec::new();
+    for w in t.unicode_words() {
+        if w.chars().any(|c| c.is_numeric()) || dict.check(w) {
+            continue;
+        }
+        let mut sugg = Vec::new();
+        dict.suggest(w, &mut sugg);
+        out.push(Issue {
+            suggestion: sugg.into_iter().next(),
+            ..issue(
+                "spelling",
+                Severity::Warning,
+                format!("'{w}' may be misspelled"),
+            )
+        });
+    }
+    out
+}
+
 /// Target longer than the limit the file sets, in characters.
 pub fn length(target: &RichText, max: usize) -> Vec<Issue> {
     let n = text(target).chars().count();
@@ -541,6 +565,23 @@ file,File,yes
         assert_eq!(codes(&f), ["term-missing", "term-forbidden"]);
         assert_eq!(f[1].severity, Severity::Blocker);
         assert!(terms(&s, &vec![t("x")], &ctx("en", "de")).is_empty());
+    }
+
+    #[test]
+    fn spelling_check() {
+        let aff = "SET UTF-8
+TRY esianrtolcdugmphbyfvkwz
+";
+        let dic = "3
+hello
+world
+file
+";
+        let d = spellbook::Dictionary::new(aff, dic).unwrap();
+        assert!(spelling(&vec![t("Hello world 4x4.")], &d).is_empty());
+        let i = spelling(&vec![t("Hello wrld.")], &d);
+        assert_eq!(codes(&i), ["spelling"]);
+        assert_eq!(i[0].suggestion.as_deref(), Some("world"));
     }
 
     #[test]
