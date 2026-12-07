@@ -18,6 +18,7 @@ Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick 
 - [ ] Draft for later, not to post yet: marketing/posts/rust-lossless-draft.md (M-011 r/rust post). Needs the repo URL; post only after you decide timing.
 - [ ] Phase 2 started before the Phase 1 gate (decision log in TASKS.md). Veto here if you want the team to wait.
 - [ ] Phase 2 gate, later: install OmegaT for the benchmark comparison, and find 3 translators for a blind review of fuzzy match scores.
+- [ ] Phase 3 gate (T-030): run the agent gate with a real local model, since no Ollama is on the build machine. Install Ollama, `ollama pull qwen2.5`, then in the repo: `cargo run --release -p prevod-bench --bin agent-gate -- --provider ollama:qwen2.5 --report bench/agent-gate.md`. The figure to read is "zero tag or number QA errors".
 
 ## Done
 
