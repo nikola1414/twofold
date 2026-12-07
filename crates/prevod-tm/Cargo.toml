@@ -10,6 +10,7 @@ prevod-xliff = { path = "../prevod-xliff" }
 quick-xml = "0.42"
 unicode-segmentation = "1"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
+tantivy = { version = "0.27", default-features = false, features = ["mmap"] }
 
 [dev-dependencies]
 proptest = "1.12.0"
