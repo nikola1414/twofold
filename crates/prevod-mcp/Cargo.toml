@@ -11,6 +11,7 @@ prevod-qa = { path = "../prevod-qa" }
 prevod-tm = { path = "../prevod-tm" }
 prevod-term = { path = "../prevod-term" }
 prevod-pkg = { path = "../prevod-pkg" }
+prevod-project = { path = "../prevod-project" }
 rmcp = { version = "3.12", default-features = false, features = ["server", "macros", "transport-io"] }
 tokio = { version = "1", features = ["rt", "macros", "io-std"] }
 serde = { version = "1", features = ["derive"] }

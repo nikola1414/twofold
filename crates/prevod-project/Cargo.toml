@@ -1,0 +1,10 @@
+[package]
+name = "prevod-project"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+prevod-core = { path = "../prevod-core" }
+prevod-xliff = { path = "../prevod-xliff" }
+prevod-pkg = { path = "../prevod-pkg" }
