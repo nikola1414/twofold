@@ -1,0 +1,25 @@
+# Prevod
+
+> Local, open-source translation workbench for freelance translators (Rust). It opens the bilingual files agencies send, checks them, and writes only the changed translations back into the original bytes. AI agents use it over MCP or the CLI; agents write drafts only, the human confirms.
+
+Formats: XLIFF 1.2, XLIFF 2.0/2.1, Trados SDLXLIFF and SDLPPX/SDLRPX packages, memoQ MQXLIFF (single files). TMX import/export, TBX and CSV glossaries.
+
+Status: pre-alpha, not for client work yet.
+
+## For agents
+
+- [SKILL.md](SKILL.md): the MCP workflow (open, query, look up, write drafts, QA, export), the 7 tools, inline tag syntax, QA codes.
+- [Tag grammar](crates/prevod-mcp/tags.gbnf): GBNF grammar for target text with inline tags `{id}`, `{/id}`, `{id/}`.
+
+## CLI
+
+- `prevod inspect <file> [--json]`: format, languages, segment and word counts by state.
+- `prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]`: QA report; exit code 1 on blockers.
+- `prevod tm import <file.tmx> --name <tm>`, `prevod tm lookup "<text>" --tm <tm> [--prev <text> --next <text>] [--json]`, `prevod tm export --tm <tm> [-o <file.tmx>]`.
+- `prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]`: MCP server on stdio.
+
+## Project
+
+- [README.md](README.md): what works today and the limitations.
+- [docs/architecture.md](docs/architecture.md): crates, data model, lossless writer, TM, QA, MCP.
+- [AGENTS.md](AGENTS.md): rules for contributors' agents.

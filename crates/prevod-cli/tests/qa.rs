@@ -45,3 +45,22 @@ fn blocker_fails_with_json_report() {
         "locale formats should match: {out}"
     );
 }
+
+#[test]
+fn spelling_with_user_dictionary() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic/spell");
+    let out = Command::new(env!("CARGO_BIN_EXE_prevod"))
+        .arg("qa")
+        .arg("--dict")
+        .arg(dir.join("tiny.dic"))
+        .arg(dir.join("typo.xlf"))
+        .output()
+        .unwrap();
+    let text = String::from_utf8(out.stdout).unwrap();
+    assert_eq!(out.status.code(), Some(0), "spelling is a warning");
+    assert!(
+        text.contains("segment 2: warning spelling: 'wrld'"),
+        "{text}"
+    );
+    assert!(!text.contains("segment 1"), "{text}");
+}

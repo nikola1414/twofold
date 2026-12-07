@@ -1,0 +1,11 @@
+# Target text with Prevod inline tags, for constrained decoding (GBNF, llama.cpp style).
+#   {1}  opens tag pair 1     {/1}  closes it     {3/}  standalone tag 3
+# Use the tag ids of the source segment. This grammar checks the syntax only; whether
+# every source tag appears once and pairs nest is checked by Prevod's QA (tag-* codes).
+# Literal "{" is not allowed in text by this grammar.
+
+root  ::= item*
+item  ::= text | tag
+text  ::= [^{]+
+tag   ::= "{" id "}" | "{/" id "}" | "{" id "/}"
+id    ::= [A-Za-z0-9_.:-]+

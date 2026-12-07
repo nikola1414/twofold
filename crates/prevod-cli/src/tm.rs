@@ -42,7 +42,7 @@ fn tm_path(name: &str) -> Result<PathBuf, String> {
     Ok(data_dir()?.join("tm").join(format!("{name}.sqlite")))
 }
 
-fn open_existing(name: &str) -> Result<Tm, String> {
+pub fn open_existing(name: &str) -> Result<Tm, String> {
     let path = tm_path(name)?;
     if !path.exists() {
         return Err(format!(

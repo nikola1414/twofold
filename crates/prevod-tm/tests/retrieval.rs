@@ -182,3 +182,31 @@ fn later_imports_are_indexed_too() {
     let targets: Vec<_> = c.iter().map(|c| c.entry.target.as_str()).collect();
     assert_eq!(targets, ["Der Drucker hat kein Papier.", "Zweite Datei."]);
 }
+
+#[test]
+fn index_on_disk_is_rebuilt_when_missing_or_stale() {
+    let dir = std::env::temp_dir().join(format!("prevod-tm-reindex-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let db = dir.join("tm.sqlite");
+    let idx = dir.join("tm.sqlite.idx");
+    let tmx = format!(
+        "<tmx version=\"1.4\"><header srclang=\"en-US\"/><body><tu><tuv xml:lang=\"en-US\"><seg>{PRINTER}</seg></tuv><tuv xml:lang=\"de-DE\"><seg>Kein Papier.</seg></tuv></tu></body></tmx>"
+    );
+    Tm::open(&db).unwrap().import_tmx(tmx.as_bytes()).unwrap();
+    let found = |tm: &Tm| sources(tm, &text(PRINTER), "de-DE") == [PRINTER];
+
+    // Deleted index: rebuilt from SQLite on open.
+    std::fs::remove_dir_all(&idx).unwrap();
+    assert!(found(&Tm::open(&db).unwrap()));
+
+    // An index with another schema (older layout): replaced, then rebuilt.
+    std::fs::remove_dir_all(&idx).unwrap();
+    let mut sb = tantivy::schema::Schema::builder();
+    sb.add_text_field("old", tantivy::schema::STRING);
+    std::fs::create_dir_all(&idx).unwrap();
+    tantivy::Index::create_in_dir(&idx, sb.build()).unwrap();
+    assert!(found(&Tm::open(&db).unwrap()));
+
+    std::fs::remove_dir_all(&dir).unwrap();
+}

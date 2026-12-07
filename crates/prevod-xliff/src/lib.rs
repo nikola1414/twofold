@@ -45,6 +45,8 @@ pub struct Segment {
     pub target: Option<RichText>,
     pub state: State,
     pub locked: bool,
+    /// Target length limit in characters: XLIFF 1.2 `maxwidth` with `size-unit="char"`.
+    pub max_len: Option<usize>,
     loc: TargetLoc,
     /// XLIFF 2: the `<segment>` start tag, which carries the state.
     state_tag: Option<Range<usize>>,
@@ -172,6 +174,8 @@ pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
     let mut r = Reader::from_reader(inner);
     let mut out = Vec::new();
     let mut text: Option<Range<usize>> = None;
+    // Ids of open g/mrk/pc, so each close tag carries its pair's id (`{/id}`, never `{/}`).
+    let mut open: Vec<Option<String>> = Vec::new();
     let flush = |text: &mut Option<Range<usize>>, out: &mut RichText| -> Result<(), Error> {
         if let Some(t) = text.take() {
             let raw = std::str::from_utf8(&inner[t])?;
@@ -201,13 +205,17 @@ pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
             }
             Event::Empty(e) => {
                 flush(&mut text, &mut out)?;
-                tag(TagKind::Standalone, attr(&e, "id"), after, &mut out);
+                // XLIFF 2 <ec startRef="3"/> belongs to <sc id="3"/>: label it by that id.
+                let id = attr(&e, "id").or_else(|| attr(&e, "startRef"));
+                tag(TagKind::Standalone, id, after, &mut out);
             }
             Event::Start(e) => {
                 flush(&mut text, &mut out)?;
                 let name = e.local_name().as_ref().to_string();
                 if matches!(name.as_str(), "g" | "mrk" | "pc") {
-                    tag(TagKind::Open, attr(&e, "id"), after, &mut out);
+                    let id = attr(&e, "id");
+                    open.push(id.clone());
+                    tag(TagKind::Open, id, after, &mut out);
                 } else {
                     // bpt/ept/ph/it/sub carry native code: one opaque tag.
                     r.read_to_end(e.name())?;
@@ -222,7 +230,7 @@ pub fn runs(inner: &[u8]) -> Result<RichText, Error> {
             }
             Event::End(_) => {
                 flush(&mut text, &mut out)?;
-                tag(TagKind::Close, None, after, &mut out);
+                tag(TagKind::Close, open.pop().flatten(), after, &mut out);
             }
             _ => {
                 flush(&mut text, &mut out)?;
@@ -397,6 +405,9 @@ impl Xliff12 {
                                         v.eq_ignore_ascii_case("true")
                                             || v.eq_ignore_ascii_case("locked")
                                     }),
+                                max_len: (attr(&e, "size-unit").as_deref() == Some("char"))
+                                    .then(|| attr(&e, "maxwidth")?.trim().parse().ok())
+                                    .flatten(),
                                 state_tag: mq.then_some(before..after),
                                 seg_state: if mq { attr(&e, "status") } else { None },
                                 mq,
@@ -573,6 +584,7 @@ fn target_seg(id: &str, state: State, target: Option<RichText>, loc: TargetLoc) 
         target,
         state,
         locked: false,
+        max_len: None,
         loc,
         state_tag: None,
     }
@@ -720,6 +732,7 @@ fn conf_value(s: State) -> Option<&'static str> {
 struct Unit {
     id: String,
     locked: bool,
+    max_len: Option<usize>,
     /// Source runs and the `<source>` element span.
     source: Option<(RichText, Range<usize>)>,
     target: Option<Segment>,
@@ -769,6 +782,7 @@ impl Unit {
         });
         seg.source = source;
         seg.locked = self.locked;
+        seg.max_len = self.max_len;
         if self.mq {
             seg.state = mq_status(self.seg_state.as_deref());
             seg.state_tag = self.state_tag;
@@ -804,6 +818,7 @@ impl Unit {
                 target,
                 state: conf_state(def.and_then(|d| d.conf.as_deref())),
                 locked: self.locked || def.is_some_and(|d| d.locked),
+                max_len: self.max_len,
                 loc: TargetLoc::Sdl {
                     mrk: tm,
                     def: def.map(|d| d.start_tag.clone()),
