@@ -295,3 +295,45 @@ fn package_open_write_export_sdlrpx() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// Every tool SKILL.md names in its Tools section is one the server has, and the other
+/// way round; every QA code it lists is one prevod-qa can report.
+#[test]
+fn skill_md_matches_the_server() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let skill = std::fs::read_to_string(root.join("SKILL.md")).unwrap();
+    let section = |head: &str| {
+        let start = skill.find(head).unwrap_or_else(|| panic!("no {head}"));
+        let rest = &skill[start + head.len()..];
+        rest[..rest.find("\n## ").unwrap_or(rest.len())].to_string()
+    };
+    let mut named: Vec<String> = section("## Tools")
+        .lines()
+        .filter_map(|l| l.strip_prefix("- `"))
+        .map(|l| l[..l.find('`').unwrap()].to_string())
+        .collect();
+    named.sort();
+    let mut c = Client::start();
+    let tools = c.request("tools/list", json!({}));
+    let mut real: Vec<String> = tools["result"]["tools"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|t| t["name"].as_str().unwrap().to_string())
+        .collect();
+    real.sort();
+    assert_eq!(named, real);
+
+    let qa_src = std::fs::read_to_string(root.join("crates/prevod-qa/src/lib.rs")).unwrap();
+    let codes = section("## QA codes");
+    let listed: Vec<&str> = codes.split('`').skip(1).step_by(2).collect();
+    assert!(listed.len() >= 15, "{listed:?}");
+    for code in listed {
+        assert!(
+            qa_src.contains(&format!("\"{code}\"")),
+            "SKILL.md lists unknown QA code {code}"
+        );
+    }
+    assert!(root.join("llms.txt").exists());
+    assert!(root.join("crates/prevod-mcp/tags.gbnf").exists());
+}
