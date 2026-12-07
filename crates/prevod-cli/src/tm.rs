@@ -7,7 +7,7 @@ use prevod_tm::{Band, CANDIDATES, MIN_SCORE, Tm};
 
 use crate::json_str;
 
-pub const USAGE: &str = "       prevod tm import <file.tmx> --name <tm>\n       prevod tm lookup \"<text>\" --tm <tm> [--src <lang> --tgt <lang>] [--json]\n       prevod tm export --tm <tm> [-o <file.tmx>]";
+pub const USAGE: &str = "       prevod tm import <file.tmx> --name <tm>\n       prevod tm lookup \"<text>\" --tm <tm> [--src <lang> --tgt <lang>] [--prev \"<text>\" --next \"<text>\"] [--json]\n       prevod tm export --tm <tm> [-o <file.tmx>]";
 
 /// How many matches lookup shows.
 const SHOWN: usize = 5;
@@ -77,6 +77,7 @@ pub fn run(args: &[&str], json: bool) -> Result<String, Option<String>> {
             flag(args, "--tm").unwrap(),
             flag(args, "--src"),
             flag(args, "--tgt"),
+            (flag(args, "--prev"), flag(args, "--next")),
             json,
         )
         .map_err(Some),
@@ -109,6 +110,7 @@ fn lookup(
     name: &str,
     src: Option<&str>,
     tgt: Option<&str>,
+    (prev, next): (Option<&str>, Option<&str>),
     json: bool,
 ) -> Result<String, String> {
     let tm = open_existing(name)?;
@@ -134,7 +136,7 @@ fn lookup(
     let mut found = Vec::new();
     for c in tm.candidates(&q, &src, &tgt, CANDIDATES).map_err(|e| e.0)? {
         let source = c.entry.source_runs().map_err(|e| e.0)?;
-        let m = prevod_tm::score(&q, &source, false);
+        let m = prevod_tm::score(&q, &source, c.entry.same_context(prev, next));
         if m.score >= MIN_SCORE {
             let target = c.entry.target_runs().map_err(|e| e.0)?;
             found.push((m.score, m.band, text(&source), text(&target)));
