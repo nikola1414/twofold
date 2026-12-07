@@ -6,13 +6,13 @@ use prevod_core::{Run, State};
 use prevod_xliff::Xliff12;
 use unicode_segmentation::UnicodeSegmentation;
 
+mod pretranslate;
 mod tm;
 
-const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]
-       prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]";
+const USAGE: &str = "usage: prevod inspect <file> [--json]\n       prevod qa <file> [--term <glossary.tbx|.csv>] [--dict <hunspell.dic>] [--json]\n       prevod mcp [--tm <tm>] [--term <glossary>] [--styleguide <notes.md>]";
 
 fn usage() -> ExitCode {
-    eprintln!("{USAGE}\n{}", tm::USAGE);
+    eprintln!("{USAGE}\n{}\n{}", tm::USAGE, pretranslate::USAGE);
     ExitCode::from(2)
 }
 
@@ -43,6 +43,27 @@ fn main() -> ExitCode {
                 return usage();
             };
             (*path, qa(path, flag("--term"), flag("--dict"), json))
+        }
+        ["pretranslate", file, opts @ ..] => {
+            let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);
+            let Some(provider) = flag("--provider") else {
+                return usage();
+            };
+            if flag("--out").is_some_and(|o| o == *file) {
+                eprintln!("prevod: --out must not be the source file");
+                return ExitCode::from(2);
+            }
+            let args = pretranslate::Args {
+                file,
+                provider,
+                out: flag("--out"),
+                endpoint: flag("--endpoint"),
+                tm: flag("--tm"),
+                term: flag("--term"),
+                style: flag("--styleguide"),
+                dry_run: opts.contains(&"--dry-run"),
+            };
+            (file, pretranslate::run(args).map(|o| (o, false)))
         }
         ["mcp", opts @ ..] => {
             let flag = |n: &str| opts.windows(2).find(|w| w[0] == n).map(|w| w[1]);

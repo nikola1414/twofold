@@ -1,0 +1,10 @@
+[package]
+name = "prevod-mt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = "1"
+# native-tls: the default rustls build needs aws-lc-rs (cmake + nasm on Windows).
+ureq = { version = "3", default-features = false, features = ["native-tls"] }

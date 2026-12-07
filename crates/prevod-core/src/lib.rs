@@ -223,6 +223,58 @@ impl Project {
     }
 }
 
+// Inline tags as text for agents and MT: `{id}` open, `{/id}` close, `{id/}` standalone.
+
+fn tag_label(kind: TagKind, id: &str) -> String {
+    match kind {
+        TagKind::Open => format!("{{{id}}}"),
+        TagKind::Close => format!("{{/{id}}}"),
+        TagKind::Standalone => format!("{{{id}/}}"),
+    }
+}
+
+/// Runs as agent/MT text: tags become `{id}`, `{/id}`, `{id/}`.
+pub fn to_tag_text(rt: &RichText) -> String {
+    rt.iter()
+        .map(|r| match r {
+            Run::Text(t) => t.clone(),
+            Run::Tag { id, kind, .. } => tag_label(*kind, id),
+        })
+        .collect()
+}
+
+/// Agent text back to runs. A `{...}` that names one of the source's tags becomes that tag
+/// (its original XML is reused); any other brace text stays literal.
+pub fn from_tag_text(text: &str, source: &RichText) -> RichText {
+    let tags: Vec<(String, &Run)> = source
+        .iter()
+        .filter_map(|r| match r {
+            Run::Tag { id, kind, .. } => Some((tag_label(*kind, id), r)),
+            Run::Text(_) => None,
+        })
+        .collect();
+    let mut out = Vec::new();
+    let mut buf = String::new();
+    let mut rest = text;
+    while !rest.is_empty() {
+        if let Some((label, run)) = tags.iter().find(|(l, _)| rest.starts_with(l.as_str())) {
+            if !buf.is_empty() {
+                out.push(Run::Text(std::mem::take(&mut buf)));
+            }
+            out.push((*run).clone());
+            rest = &rest[label.len()..];
+        } else {
+            let c = rest.chars().next().unwrap();
+            buf.push(c);
+            rest = &rest[c.len_utf8()..];
+        }
+    }
+    if !buf.is_empty() {
+        out.push(Run::Text(buf));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

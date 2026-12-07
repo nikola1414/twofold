@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use prevod_core::{Origin, Project, RichText, Run, State, TagKind, Write};
+use prevod_core::{Origin, Project, RichText, Run, State, Write};
 use prevod_qa::{Issue, Severity};
 use prevod_xliff::{Edit, Xliff12};
 use rmcp::handler::server::{router::tool::ToolRouter, wrapper::Parameters};
@@ -73,57 +73,7 @@ pub fn serve(cfg: Config) -> Result<(), String> {
     })
 }
 
-// ---------- tag text syntax ----------
-
-fn tag_label(kind: TagKind, id: &str) -> String {
-    match kind {
-        TagKind::Open => format!("{{{id}}}"),
-        TagKind::Close => format!("{{/{id}}}"),
-        TagKind::Standalone => format!("{{{id}/}}"),
-    }
-}
-
-/// Runs as agent text: tags become `{id}`, `{/id}`, `{id/}`.
-pub fn to_text(rt: &RichText) -> String {
-    rt.iter()
-        .map(|r| match r {
-            Run::Text(t) => t.clone(),
-            Run::Tag { id, kind, .. } => tag_label(*kind, id),
-        })
-        .collect()
-}
-
-/// Agent text back to runs. A `{...}` that names one of the source's tags becomes that tag
-/// (its original XML is reused); any other brace text stays literal.
-pub fn from_text(text: &str, source: &RichText) -> RichText {
-    let tags: Vec<(String, &Run)> = source
-        .iter()
-        .filter_map(|r| match r {
-            Run::Tag { id, kind, .. } => Some((tag_label(*kind, id), r)),
-            Run::Text(_) => None,
-        })
-        .collect();
-    let mut out = Vec::new();
-    let mut buf = String::new();
-    let mut rest = text;
-    while !rest.is_empty() {
-        if let Some((label, run)) = tags.iter().find(|(l, _)| rest.starts_with(l.as_str())) {
-            if !buf.is_empty() {
-                out.push(Run::Text(std::mem::take(&mut buf)));
-            }
-            out.push((*run).clone());
-            rest = &rest[label.len()..];
-        } else {
-            let c = rest.chars().next().unwrap();
-            buf.push(c);
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    if !buf.is_empty() {
-        out.push(Run::Text(buf));
-    }
-    out
-}
+pub use prevod_core::{from_tag_text as from_text, to_tag_text as to_text};
 
 fn state_name(s: State) -> &'static str {
     match s {
