@@ -1,0 +1,14 @@
+[package]
+name = "prevod-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# The editor's commands, free of Tauri so `cargo test --all` covers them on any CI.
+# The Tauri shell is app/ (outside the workspace).
+[dependencies]
+prevod-core = { path = "../prevod-core" }
+prevod-xliff = { path = "../prevod-xliff" }
+prevod-pkg = { path = "../prevod-pkg" }
+serde = { version = "1", features = ["derive"] }

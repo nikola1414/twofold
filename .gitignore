@@ -1,3 +1,5 @@
 /target
 corpus/real/
 *.bak
+app/gen/
+app/target/

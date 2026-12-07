@@ -622,10 +622,9 @@ impl Server {
                 b
             };
             let backup = backup.map(|b| b.display().to_string());
-            let edits = vec![(); n];
             Ok(pretty(json!({
                 "dest": a.dest,
-                "changed_segments": edits.len(),
+                "changed_segments": n,
                 "blockers": blockers,
                 "backup": backup,
             })))

@@ -232,8 +232,8 @@ pub fn inconsistent<'a>(
 ) -> Vec<(&'a str, Issue)> {
     let segs: Vec<(&str, String, String)> = segments
         .into_iter()
-        .map(|(id, s, t)| (id, text(s).trim().to_string(), text(t)))
-        .filter(|(_, _, t)| !t.trim().is_empty())
+        .map(|(id, s, t)| (id, text(s).trim().to_string(), text(t).trim().to_string()))
+        .filter(|(_, _, t)| !t.is_empty())
         .collect();
     let mut first: HashMap<&str, &str> = HashMap::new();
     let mut mixed = std::collections::HashSet::new();
