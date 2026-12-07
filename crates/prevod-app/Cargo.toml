@@ -11,4 +11,8 @@ publish = false
 prevod-core = { path = "../prevod-core" }
 prevod-xliff = { path = "../prevod-xliff" }
 prevod-pkg = { path = "../prevod-pkg" }
+prevod-project = { path = "../prevod-project" }
 serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+prevod-xliff = { path = "../prevod-xliff" }

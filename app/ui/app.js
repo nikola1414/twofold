@@ -1,8 +1,12 @@
 const { invoke } = window.__TAURI__.core;
 const $ = (id) => document.getElementById(id);
+const TAG = /\{\/?[^{}\s]+\/?\}/g;
+let rows = [];
 
-// Text with {id} / {/id} / {id/} tags shown as tag chips; built with DOM nodes, never innerHTML.
-function cell(text) {
+const status = (t) => { $("status").textContent = t; };
+
+// Source text with tags as chips; DOM nodes only, never innerHTML.
+function sourceCell(text) {
   const td = document.createElement("td");
   for (const part of text.split(/(\{\/?[^{}\s]+\/?\})/)) {
     if (!part) continue;
@@ -16,36 +20,137 @@ function cell(text) {
   return td;
 }
 
+function render(r, tr) {
+  tr.replaceChildren();
+  tr.dataset.id = r.id;
+  tr.className = r.locked ? "locked" : "";
+  const id = document.createElement("td");
+  id.className = "id";
+  id.textContent = r.id;
+  const tgt = document.createElement("td");
+  tgt.className = "tgt";
+  const ta = document.createElement("textarea");
+  ta.value = r.target;
+  ta.readOnly = r.locked;
+  ta.setAttribute("aria-label", "Target " + r.id);
+  ta.dataset.saved = r.target;
+  ta.addEventListener("focus", () => {
+    document.querySelector("tr.current")?.classList.remove("current");
+    tr.classList.add("current");
+  });
+  ta.addEventListener("blur", () => commit(ta, r.id, false));
+  tgt.append(ta);
+  const st = document.createElement("td");
+  st.className = "st s-" + r.state;
+  st.textContent = r.state + (r.locked ? " (locked)" : "");
+  const pct = document.createElement("td");
+  pct.className = "pct";
+  pct.textContent = r.match_pct == null ? "" : r.match_pct + "%";
+  tr.append(id, sourceCell(r.source), tgt, st, pct);
+}
+
+const rowEl = (id) => document.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
+
+function update(r) {
+  const i = rows.findIndex((x) => x.id === r.id);
+  if (i >= 0) rows[i] = r;
+  const tr = rowEl(r.id);
+  if (tr) render(r, tr);
+}
+
+let pending = Promise.resolve(true);
+
+// The one write path. Marks the text as written first, so the blur fired when the row
+// re-renders does not write it again (as a draft over a confirm).
+function commit(ta, id, confirm) {
+  if (!confirm && ta.value === ta.dataset.saved) return pending;
+  ta.dataset.saved = ta.value;
+  const text = ta.value;
+  pending = pending.then(async () => {
+    try {
+      update(await invoke("set_target", { id, text, confirm }));
+      return true;
+    } catch (e) {
+      status(String(e));
+      return false;
+    }
+  });
+  return pending;
+}
+
+function focusRow(i) {
+  const r = rows[i];
+  if (!r) return;
+  const ta = rowEl(r.id)?.querySelector("textarea");
+  ta?.focus();
+  ta?.scrollIntoView({ block: "nearest" });
+}
+
 async function open(path) {
   if (!path) return;
   $("path").value = path;
-  $("status").textContent = "Opening " + path + " ...";
+  status("Opening " + path + " ...");
   try {
-    const rows = await invoke("load_segments", { path });
+    rows = await invoke("open", { path });
     const body = $("rows");
     body.replaceChildren();
     for (const r of rows) {
       const tr = document.createElement("tr");
-      if (r.locked) tr.className = "locked";
-      const id = document.createElement("td");
-      id.className = "id";
-      id.textContent = r.id;
-      const st = document.createElement("td");
-      st.className = "st s-" + r.state;
-      st.textContent = r.state + (r.locked ? " (locked)" : "");
-      const pct = document.createElement("td");
-      pct.className = "pct";
-      pct.textContent = r.match_pct == null ? "" : r.match_pct + "%";
-      tr.append(id, cell(r.source), cell(r.target), st, pct);
+      render(r, tr);
       body.append(tr);
     }
-    $("status").textContent = path + ": " + rows.length + " segments (read-only)";
+    status(path + ": " + rows.length + " segments");
+    focusRow(rows.findIndex((r) => !r.locked && r.state !== "confirmed"));
   } catch (e) {
-    $("status").textContent = String(e);
+    status(String(e));
   }
 }
 
+async function save() {
+  const ta = document.activeElement;
+  if (ta?.tagName === "TEXTAREA") await commit(ta, ta.closest("tr").dataset.id, false);
+  await pending;
+  try { status(await invoke("save")); } catch (e) { status(String(e)); }
+}
+
+document.addEventListener("keydown", async (e) => {
+  const ta = document.activeElement?.tagName === "TEXTAREA" ? document.activeElement : null;
+  const id = ta?.closest("tr")?.dataset.id;
+  const i = rows.findIndex((r) => r.id === id);
+  if (e.ctrlKey && e.key === "s") { e.preventDefault(); save(); return; }
+  if (e.ctrlKey && e.shiftKey && (e.key === "Z" || e.key === "z")) {
+    e.preventDefault();
+    try {
+      const r = await invoke("undo");
+      if (r) { update(r); focusRow(rows.findIndex((x) => x.id === r.id)); } else status("Nothing to undo");
+    } catch (err) { status(String(err)); }
+    return;
+  }
+  if (!ta || i < 0 || rows[i].locked) return;
+  if (e.ctrlKey && e.key === "Enter") {
+    e.preventDefault();
+    if (await commit(ta, id, true)) {
+      const next = rows.findIndex((r, j) => j > i && !r.locked && r.state !== "confirmed");
+      focusRow(next >= 0 ? next : i);
+    }
+  } else if (e.ctrlKey && e.key === "Insert") {
+    e.preventDefault();
+    ta.value = rows[i].source;
+  } else if (e.ctrlKey && (e.key === "t" || e.key === "T")) {
+    // Insert the first source tag the target does not have yet, at the cursor.
+    e.preventDefault();
+    const have = ta.value.match(TAG) || [];
+    const tag = (rows[i].source.match(TAG) || []).find((t) => {
+      const k = have.indexOf(t);
+      if (k >= 0) { have.splice(k, 1); return false; }
+      return true;
+    });
+    if (tag) ta.setRangeText(tag, ta.selectionStart, ta.selectionEnd, "end");
+  }
+});
+
 $("open").addEventListener("submit", (e) => { e.preventDefault(); open($("path").value.trim()); });
+$("save").addEventListener("click", save);
 window.__TAURI__.webview.getCurrentWebview().onDragDropEvent((e) => {
   if (e.payload.type === "drop" && e.payload.paths.length) open(e.payload.paths[0]);
 });

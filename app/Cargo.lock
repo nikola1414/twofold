@@ -2357,6 +2357,7 @@ version = "0.1.0"
 dependencies = [
  "prevod-core",
  "prevod-pkg",
+ "prevod-project",
  "prevod-xliff",
  "serde",
 ]
@@ -2381,6 +2382,15 @@ dependencies = [
  "crc32fast",
  "flate2",
  "zip",
+]
+
+[[package]]
+name = "prevod-project"
+version = "0.1.0"
+dependencies = [
+ "prevod-core",
+ "prevod-pkg",
+ "prevod-xliff",
 ]
 
 [[package]]

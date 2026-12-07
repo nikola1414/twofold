@@ -1092,6 +1092,7 @@ version = "0.1.0"
 dependencies = [
  "prevod-core",
  "prevod-pkg",
+ "prevod-project",
  "prevod-xliff",
  "serde",
 ]
@@ -1136,6 +1137,7 @@ version = "0.1.0"
 dependencies = [
  "prevod-core",
  "prevod-pkg",
+ "prevod-project",
  "prevod-qa",
  "prevod-term",
  "prevod-tm",
@@ -1168,6 +1170,15 @@ dependencies = [
  "flate2",
  "proptest",
  "zip",
+]
+
+[[package]]
+name = "prevod-project"
+version = "0.1.0"
+dependencies = [
+ "prevod-core",
+ "prevod-pkg",
+ "prevod-xliff",
 ]
 
 [[package]]
