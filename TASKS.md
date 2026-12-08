@@ -83,10 +83,10 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 |---|---|---|---|
 | M-001 | Name check for "Prevod": GitHub, crates.io, npm, .com/.app/.dev domains (whois/search only), EUIPO trademark search. Propose 3 alternatives if conflicted. | marketing/name-check.md | Done |
 | M-002 | Phase 0 interview kit: interview script (15-20 min), outreach messages for ProZ, r/TranslationStudies, LinkedIn, Facebook groups, and a request text for sample/test packages and for reimport testers. | marketing/phase0-outreach.md | Done |
-| M-003 | Waitlist landing page: one static `marketing/site/index.html` (no framework), honest copy, privacy-first, form placeholder the owner wires to a provider later. | marketing/site/index.html | Done |
+| M-003 | Waitlist landing page: one static `marketing/site/index.html` (no framework), honest copy, privacy-first, form placeholder the owner wires to a provider later. | marketing/site/index.html | Dropped (owner: GitHub-only, no waitlist) |
 | M-004 | Community map: for each channel in docs/marketing.md 12.3, the rules on self-promotion, best posting time, and 3 recent threads where we could help without promoting. | marketing/channels.md | Done |
 | M-005 | README draft for the repo (first screen, limitations, install placeholder). Ask PM for real numbers. | marketing/README-draft.md | Done |
-| M-006 | Build-in-public: weekly post drafts (X, Bluesky, LinkedIn) from git log and TASKS.md. Repeat weekly. | marketing/posts/YYYY-MM-DD.md | Ready |
+| M-006 | Build-in-public: weekly post drafts (X, Bluesky, LinkedIn) from git log and TASKS.md. Repeat weekly. | marketing/posts/YYYY-MM-DD.md | Dropped (owner: no X/LinkedIn campaign) |
 
 ### Marketing batch 2 (added 2026-12-06)
 
@@ -101,6 +101,8 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | M-012 | Update README draft and posts with real Phase 1 numbers from PM (44 tests, 25 corpus files, formats); week-2 post draft. | marketing/README-draft.md, marketing/posts/2026-12-13.md | Done |
 
 ## Decision log
+
+- 2026-12-08: Owner decision: Prevod is a free open-source GitHub project, not a launched/marketed app. No waitlist, landing page, Product Hunt or social campaigns; goal is GitHub stars and Reddit/HN credibility. docs/marketing.md rewritten; M-003 and M-006 dropped.
 
 - 2026-12-07: Antigravity reviewer and merger out of quota; owner chose PM review. PM reviewed T-019..T-030 (findings on PR #21), ran fmt/clippy/92 tests on main + full stack on Windows, and merged the stack via #21. The Antigravity reviewer may re-check these later; nits from that review are open for the coder to pick up.
 
