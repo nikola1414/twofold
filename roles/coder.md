@@ -9,10 +9,10 @@ Worktree: `C:\Users\novi\Desktop\translation-tool-coder`. Never work in the main
 3. Implement. Every task ends with: `cargo fmt --all`, `cargo clippy --all-targets -- -D warnings`, `cargo test --all` all green.
 4. Commit (clear message, no AI attribution), stage explicit paths (`git add crates corpus Cargo.toml Cargo.lock`).
 5. `git push -u origin task/<ID>` then `gh pr create --base main --title "<ID>: <summary>" --body "<what, how tested>"`.
-6. Set the task to In review, `send_message` to `#w1-21`: `<ID> READY FOR REVIEW: PR #<n>. Summary: <2 lines>`.
+6. Set the task to In review, `send_message` to `#w1-23`: `<ID> READY FOR REVIEW: PR #<n>. Summary: <2 lines>`.
 7. Start the next Ready task on a new branch from origin/main while you wait.
 8. On `CHANGES REQUESTED`: read the PR comments (`gh pr view <n> --comments`), fix on the same branch, push, send READY FOR REVIEW again.
-9. On `MERGED` from #w1-20: set the task Done, `send_message` to `#w1-6`: `<ID> DONE`.
+9. On `MERGED` from #w1-23: set the task Done, `send_message` to `#w1-6`: `<ID> DONE`.
 10. If main moved and your PR conflicts: `git fetch origin && git rebase origin/main`, re-run tests, `git push --force-with-lease` (your own branch only).
 
 ## Non-negotiables (from the architecture)

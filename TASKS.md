@@ -3,9 +3,9 @@
 Status values: Ready, In progress, In review, Done, Blocked.
 Only the owner of a task changes its status (PM may change any).
 
-## Current phase: Phase 1 code complete, gate waiting on owner's reimport testers. Phase 2 coding in parallel. Phase 0 owner-driven.
+## Current phase: Phases 1-3 code complete (gates wait on the owner). Phase 4 editor app in progress: T-034, T-035, T-036, then C-004/C-005 for v0.1.
 
-## Code (owner: coder #w1-19, reviewed by #w1-21)
+## Code (owner: coder #w1-19, reviewed and merged by #w1-23)
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
@@ -56,7 +56,7 @@ Spec: docs/architecture.md 5 (MCP and CLI), 4.7 (MT providers). New crates: prev
 
 | T-030 | Phase 3 gate harness: `bench/agent-gate` runs pretranslate (T-028) over the synthetic corpus plus a synthetic ~2,000-word job and reports the share of agent-drafted segments with zero tag or number QA errors, and whether the SDLRPX/XLIFF reimport is clean (byte checks from T-004/T-008). Provider is a CLI flag; with no local Ollama the run is skipped with a message and the mock provider proves the harness works. Results to `bench/agent-gate.md`. | Harness runs in CI with the mock provider; real-model run documented or listed in NEEDS-HUMAN | Done |
 
-| T-032 | Close T-028 gaps: API key from the OS keychain per architecture 8 (`keyring`), PREVOD_API_KEY env stays as override, `prevod mt set-key` stores it, key never printed or logged; `prevod pretranslate` on SDLPPX writes SDLRPX via the T-029 package path. | Tests for both; keychain behind a trait with an in-memory fake | In review |
+| T-032 | Close T-028 gaps: API key from the OS keychain per architecture 8 (`keyring`), PREVOD_API_KEY env stays as override, `prevod mt set-key` stores it, key never printed or logged; `prevod pretranslate` on SDLPPX writes SDLRPX via the T-029 package path. | Tests for both; keychain behind a trait with an in-memory fake | Done |
 
 ### Phase 4 - Editor app (started before the Phase 3 gate)
 
@@ -64,18 +64,22 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
-| T-031 | prevod-app skeleton: Tauri 2 app that opens an XLIFF-family file or SDLPPX through prevod-core/prevod-pkg and shows the two-column segment editor (source / target / state / match %) read-only. Keep the Tauri build out of the default `cargo test --all` if it needs system web libs CI lacks; document how to run it. | App builds and runs on Windows; a Rust-side test covers the command that loads segments | In review |
+| T-031 | prevod-app skeleton: Tauri 2 app that opens an XLIFF-family file or SDLPPX through prevod-core/prevod-pkg and shows the two-column segment editor (source / target / state / match %) read-only. Keep the Tauri build out of the default `cargo test --all` if it needs system web libs CI lacks; document how to run it. | App builds and runs on Windows; a Rust-side test covers the command that loads segments | Done |
 
-| T-033 | Editing in the app: type a target, Ctrl+Enter confirms and moves to the next segment (human command, Origin::Human, so it may set Confirmed), copy source, insert tag, undo; Save writes through the lossless writer (and SDLRPX for packages, backup first). Keyboard flow per architecture 4.8. All logic in crates/prevod-app (tested); the UI only calls commands. | Tests in prevod-app: confirm sets Confirmed via the human path; edit + save of a corpus file changes only that span; package save keeps unchanged entries byte-identical | In review |
+| T-033 | Editing in the app: type a target, Ctrl+Enter confirms and moves to the next segment (human command, Origin::Human, so it may set Confirmed), copy source, insert tag, undo; Save writes through the lossless writer (and SDLRPX for packages, backup first). Keyboard flow per architecture 4.8. All logic in crates/prevod-app (tested); the UI only calls commands. | Tests in prevod-app: confirm sets Confirmed via the human path; edit + save of a corpus file changes only that span; package save keeps unchanged entries byte-identical | Done |
 | T-034 | Side panels: memory matches (top 5 with score and word diff, Ctrl+1..5 inserts), glossary hits, QA issues for the current segment and a "next issue" key. Reuses prevod-tm / prevod-term / prevod-qa; TM and glossary chosen via a project settings file. | Tests for the commands behind each panel | Ready |
+| T-035 | Agent panel (architecture 4.8): run pretranslate (prevod-mt, provider + TM + glossary from the project settings file) on the open project, show progress and the cost estimate before any request, then list agent drafts with accept/reject, one by one and in bulk. Accept is a human command (Origin::Human, may Confirm); reject clears the draft target. Logic in prevod-app, UI only calls commands. | Tests with the mock provider: run writes Draft only; bulk accept confirms only the selected drafts via the human path; reject restores the previous target; undo works | Ready |
+| T-036 | Project list screen + spelling in the app: recent projects (path, format, progress by state) kept in the per-user data dir, open/remove from list; spelling issues from prevod-qa (T-022) in the QA panel when the project settings name a Hunspell dictionary path. | Tests for the recent-list command (add, dedupe, remove, missing file) and that spelling issues reach the QA panel command | Ready |
 
-## Chores (owner: chore coder #w1-20, reviewed by #w1-21)
+## Chores (owner: reviewer/merger #w1-23 between reviews; reviewed by the PM #w1-6)
 
 | ID | Task | Done when | Status |
 |---|---|---|---|
 | C-001 | Root README.md adapted from marketing/README-draft.md: what it is, status (pre-alpha, private), honest limitations, how to build and test (`cargo test --all`), crate list. No install instructions for binaries that do not exist, no claims beyond what the code does. | README.md merged | Done |
 | C-002 | `.github/pull_request_template.md` (What, How tested, checklist: fmt/clippy/test green, no real customer data, no AI attribution, task ID in title). CI: add `concurrency` with cancel-in-progress per ref, and `Swatinem/rust-cache@v2` to cut Actions minutes. | Template present; CI green on the PR | Done |
 | C-003 | `.github/dependabot.yml` for cargo and github-actions, weekly, max 3 open PRs. | File merged, YAML valid | Done |
+| C-004 | Release workflow `.github/workflows/release.yml`: on `v*` tag and workflow_dispatch, build the Tauri app unsigned (Windows NSIS/MSI, macOS dmg, Linux AppImage) plus the `prevod` CLI binaries, upload as a draft GitHub Release (draft only; the owner publishes). Signing and Flatpak are NOT in this task (owner items). Document in README how to build installers locally. | Workflow YAML valid; a workflow_dispatch run on the PR branch produces the artifacts (or the PR explains why it cannot run before merge) | Ready |
+| C-005 | README for v0.1 after T-034..T-036 merge: app screenshots described in text (no fake images), features as built, honest limitations (unsigned builds, untested against real Trados/memoQ reimport, gates pending). | README merged | Ready (after T-036) |
 
 ## Marketing (owner: marketing; PAUSED, no pane assigned)
 
@@ -101,6 +105,8 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | M-012 | Update README draft and posts with real Phase 1 numbers from PM (44 tests, 25 corpus files, formats); week-2 post draft. | marketing/README-draft.md, marketing/posts/2026-12-13.md | Done |
 
 ## Decision log
+
+- 2026-12-10: Team changed (owner): Antigravity panes gone. Coder = Claude Code Opus 5.5 low (#w1-19). Reviewer + GitHub merger + chores = Claude Code Sonnet 5.5 high (#w1-23); its own chore PRs are reviewed by the PM. Phase 4 code finishes with T-034..T-036 and C-004 (unsigned release builds); signing, Flatpak and the beta-translator gate are owner items.
 
 - 2026-12-08: Owner decision: Prevod is a free open-source GitHub project, not a launched/marketed app. No waitlist, landing page, Product Hunt or social campaigns; goal is GitHub stars and Reddit/HN credibility. docs/marketing.md rewritten; M-003 and M-006 dropped.
 

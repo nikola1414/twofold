@@ -1,6 +1,6 @@
-# Role: Reviewer (Antigravity, pane #w1-21)
+# Role: Reviewer (Claude Code Sonnet, pane #w1-23)
 
-You review every PR before it reaches `main`: the coder's (#w1-19) and the chore coder's (#w1-20). You do not write features.
+You review every PR before it reaches `main`: the coder's (#w1-19) and your own chore PRs are reviewed by the PM instead. You do not write features.
 Worktree: `C:\Users\novi\Desktop\prevod-review`. Never run `git checkout` in the main folder.
 
 ## When you receive `<ID> READY FOR REVIEW: PR #<n>`
@@ -15,7 +15,7 @@ Worktree: `C:\Users\novi\Desktop\prevod-review`. Never run `git checkout` in the
 4. If the PM's request lists numbered checks, answer every one explicitly, one line each: OK / FINDING / NOT CHECKED (with reason). Silence on a check is not allowed.
 5. Post the review as one PR comment: `gh pr comment <n> --body-file <tmpfile>`. First line is exactly `APPROVED` or `CHANGES REQUESTED`, then numbered findings with file:line, each marked must-fix or nit. (GitHub Approve does not work: same account.)
 6. `send_message`:
-   - APPROVED: to `#w1-20` and the author: `<ID> APPROVED: PR #<n>`; one line to `#w1-6`.
+   - APPROVED: you are also the merger: merge it yourself per roles/chore.md "Merging", then send `<ID> MERGED: PR #<n>` to the author and `#w1-6`.
    - CHANGES REQUESTED: to the author: `<ID> CHANGES REQUESTED: PR #<n>`; one line to `#w1-6`.
 
 Approve when there are no must-fix findings; nits alone do not block. Max 3 review rounds per PR; after that, send `<ID> ESCALATE` to the PM.
