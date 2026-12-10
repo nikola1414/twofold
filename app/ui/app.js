@@ -286,6 +286,7 @@ $("open").addEventListener("submit", (e) => { e.preventDefault(); open($("path")
 $("save").addEventListener("click", save);
 $("showProjects").addEventListener("click", () => showProjects($("projects").hidden));
 window.__TAURI__.webview.getCurrentWebview().onDragDropEvent((e) => {
-  if (e.payload.type === "drop" && e.payload.paths.length) open(e.payload.paths[0]);
+  // Busy during an agent run: open would wait on the session.
+  if (e.payload.type === "drop" && e.payload.paths.length && !$("work").inert) open(e.payload.paths[0]);
 });
 invoke("start_path").then((p) => (p ? open(p) : showProjects(true)));

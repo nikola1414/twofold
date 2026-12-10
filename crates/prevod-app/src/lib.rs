@@ -158,15 +158,15 @@ pub fn recent_file() -> Result<PathBuf, String> {
     Ok(prevod_project::data_dir()?.join("recent.json"))
 }
 
-/// The recent list, newest first; an absent list is empty.
+/// The recent list, newest first; an absent or unreadable list is empty (it is only a
+/// convenience, and the next add rewrites it).
 pub fn recent_list(file: &Path) -> Result<Vec<Recent>, String> {
     let text = match std::fs::read_to_string(file) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
         Err(e) => return Err(format!("{}: {e}", file.display())),
     };
-    let mut v: Vec<Recent> =
-        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    let mut v: Vec<Recent> = serde_json::from_str(&text).unwrap_or_default();
     for r in &mut v {
         r.missing = !r.path.exists();
     }
@@ -178,7 +178,10 @@ fn recent_write(file: &Path, v: &[Recent]) -> Result<(), String> {
         std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
     }
     let text = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
-    std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))
+    // Temp file then rename, so a crash never leaves a half-written list.
+    let tmp = file.with_extension("json.tmp");
+    std::fs::write(&tmp, text).map_err(|e| format!("{}: {e}", tmp.display()))?;
+    std::fs::rename(&tmp, file).map_err(|e| format!("{}: {e}", file.display()))
 }
 
 /// Puts `entry` first, dropping an older entry for the same path.
@@ -968,6 +971,12 @@ mod tests {
         let (dir, file) = project_with_settings("recent");
         let list = dir.join("data/recent.json");
         assert!(recent_list(&list).unwrap().is_empty());
+        std::fs::create_dir_all(list.parent().unwrap()).unwrap();
+        std::fs::write(&list, "[{\"path\": ").unwrap();
+        assert!(
+            recent_list(&list).unwrap().is_empty(),
+            "a broken list reads as empty"
+        );
         let s = Session::open(&file).unwrap();
         let e = s.recent();
         assert_eq!(e.format, "xliff12");
