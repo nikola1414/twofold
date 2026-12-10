@@ -37,6 +37,8 @@ function render(r, tr) {
   ta.addEventListener("focus", () => {
     document.querySelector("tr.current")?.classList.remove("current");
     tr.classList.add("current");
+    currentId = r.id;
+    showPanels(r.id);
   });
   ta.addEventListener("blur", () => commit(ta, r.id, false));
   tgt.append(ta);
@@ -47,6 +49,37 @@ function render(r, tr) {
   pct.className = "pct";
   pct.textContent = r.match_pct == null ? "" : r.match_pct + "%";
   tr.append(id, sourceCell(r.source), tgt, st, pct);
+}
+
+let matches = [];
+let currentId = null;
+
+const el = (tag, text, cls) => {
+  const e = document.createElement(tag);
+  if (text != null) e.textContent = text;
+  if (cls) e.className = cls;
+  return e;
+};
+
+async function showPanels(id) {
+  let p;
+  try { p = await invoke("panels", { id }); } catch (e) { status(String(e)); return; }
+  matches = p.matches;
+  $("tm").replaceChildren(...p.matches.map((m, k) => {
+    const li = el("li");
+    li.append(el("span", m.score + "% ", "score"), el("kbd", "Ctrl+" + (k + 1)), " ");
+    const src = el("div");
+    for (const d of m.diff) src.append(el("span", d.text, d.kind === "added" ? "add" : d.kind === "removed" ? "del" : ""), " ");
+    li.append(src, el("div", m.target));
+    return li;
+  }));
+  $("terms").replaceChildren(...p.terms.map((t) => {
+    const li = el("li", t.source + " = " + t.targets.join(", "), t.forbidden ? "bad" : "");
+    if (t.forbidden_targets.length) li.append(el("span", " (not: " + t.forbidden_targets.join(", ") + ")", "bad"));
+    return li;
+  }));
+  $("qa").replaceChildren(...p.issues.map((q) =>
+    el("li", q.message + (q.suggestion ? " Suggestion: " + q.suggestion : ""), q.severity)));
 }
 
 const rowEl = (id) => document.querySelector(`tr[data-id="${CSS.escape(id)}"]`);
@@ -69,6 +102,7 @@ function commit(ta, id, confirm) {
   pending = pending.then(async () => {
     try {
       update(await invoke("set_target", { id, text, confirm }));
+      if (id === currentId) showPanels(id);
       return true;
     } catch (e) {
       status(String(e));
@@ -126,7 +160,20 @@ document.addEventListener("keydown", async (e) => {
     } catch (err) { status(String(err)); }
     return;
   }
+  if (e.key === "F8" && ta && i >= 0) {
+    e.preventDefault();
+    await commit(ta, id, false);
+    const next = await invoke("next_issue", { id }).catch((err) => status(String(err)));
+    if (next) focusRow(rows.findIndex((r) => r.id === next)); else if (next === null) status("No QA issues");
+    return;
+  }
   if (!ta || i < 0 || rows[i].locked) return;
+  if (e.ctrlKey && e.key >= "1" && e.key <= "5") {
+    e.preventDefault();
+    const m = matches[Number(e.key) - 1];
+    if (m) ta.value = m.target;
+    return;
+  }
   if (e.ctrlKey && e.key === "Enter") {
     e.preventDefault();
     if (await commit(ta, id, true)) {

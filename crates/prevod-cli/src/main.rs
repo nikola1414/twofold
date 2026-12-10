@@ -147,14 +147,7 @@ fn mcp(tm: Option<&str>, term: Option<&str>, style: Option<&str>) -> Result<(), 
 
 /// A glossary file: `.csv` by extension, else TBX.
 fn load_terms(path: &str) -> Result<prevod_term::Termbase, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("{path}: {e}"))?;
-    let tb = if path.to_ascii_lowercase().ends_with(".csv") {
-        let text = String::from_utf8(bytes).map_err(|e| format!("{path}: {e}"))?;
-        prevod_term::Termbase::from_csv(&text)
-    } else {
-        prevod_term::Termbase::from_tbx(&bytes)
-    };
-    tb.map_err(|e| format!("{path}: {}", e.0))
+    prevod_term::Termbase::load(std::path::Path::new(path)).map_err(|e| e.0)
 }
 
 /// Run QA on every segment. Returns the report and whether any blocker was found.

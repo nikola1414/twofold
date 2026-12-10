@@ -12,6 +12,10 @@ prevod-core = { path = "../prevod-core" }
 prevod-xliff = { path = "../prevod-xliff" }
 prevod-pkg = { path = "../prevod-pkg" }
 prevod-project = { path = "../prevod-project" }
+prevod-qa = { path = "../prevod-qa" }
+prevod-term = { path = "../prevod-term" }
+prevod-tm = { path = "../prevod-tm" }
+serde_json = "1"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]

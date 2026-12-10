@@ -9,7 +9,13 @@
   form { display: flex; gap: .5rem; padding: .5rem; border-bottom: 1px solid #8884; }
   form input { flex: 1; font: inherit; padding: .3rem .5rem; }
   #status { padding: .25rem .5rem; color: var(--muted); font-size: 12px; }
+  #work { flex: 1; display: flex; min-height: 0; }
   main { flex: 1; overflow: auto; }
+  aside { width: 22rem; overflow: auto; border-left: 1px solid #8884; padding: 0 .5rem; font-size: 13px; }
+  aside h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: .75rem 0 .25rem; }
+  aside ol, aside ul { margin: 0; padding-left: 1.2rem; } aside li { margin-bottom: .4rem; }
+  .score { font-weight: 600; } .add { background: light-dark(#d9f2df, #1f4a2c); } .del { text-decoration: line-through; background: light-dark(#f7dada, #4a1f1f); }
+  .bad { color: light-dark(#b02a2a, #f07878); } .blocker { color: light-dark(#b02a2a, #f07878); font-weight: 600; }
   table { border-collapse: collapse; width: 100%; table-layout: fixed; }
   th, td { border-bottom: 1px solid #8883; padding: .35rem .5rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
   th { position: sticky; top: 0; background: Canvas; font-weight: 600; }
@@ -32,13 +38,20 @@
   <button type="button" id="save">Save</button>
 </form>
 <div id="status" role="status">No file open.</div>
+<div id="work">
 <main>
   <table>
     <thead><tr><th class="id">#</th><th>Source</th><th>Target</th><th class="st">State</th><th class="pct">Match</th></tr></thead>
     <tbody id="rows"></tbody>
   </table>
 </main>
-<div id="keys"><kbd>Ctrl+Enter</kbd> confirm and next &nbsp; <kbd>Ctrl+Insert</kbd> copy source &nbsp; <kbd>Ctrl+T</kbd> insert next tag &nbsp; <kbd>Ctrl+Shift+Z</kbd> undo segment edit &nbsp; <kbd>Ctrl+S</kbd> save</div>
+<aside aria-label="Segment panels">
+  <h2>Memory</h2><ol id="tm"></ol>
+  <h2>Glossary</h2><ul id="terms"></ul>
+  <h2>QA</h2><ul id="qa"></ul>
+</aside>
+</div>
+<div id="keys"><kbd>Ctrl+Enter</kbd> confirm and next &nbsp; <kbd>Ctrl+Insert</kbd> copy source &nbsp; <kbd>Ctrl+T</kbd> insert next tag &nbsp; <kbd>Ctrl+Shift+Z</kbd> undo segment edit &nbsp; <kbd>Ctrl+S</kbd> save &nbsp; <kbd>Ctrl+1..5</kbd> insert match &nbsp; <kbd>F8</kbd> next QA issue</div>
 <script src="app.js"></script>
 </body>
 </html>

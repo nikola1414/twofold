@@ -1,9 +1,9 @@
-//! Prevod desktop editor (T-031, T-033). Every command calls prevod_app::Session.
+//! Prevod desktop editor (T-031, T-033, T-034). Every command calls prevod_app::Session.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::Mutex;
 
-use prevod_app::{Row, Session};
+use prevod_app::{Panels, Row, Session};
 
 #[derive(Default)]
 struct Open(Mutex<Option<Session>>);
@@ -52,6 +52,16 @@ fn save(st: tauri::State<Open>) -> Result<String, String> {
 }
 
 #[tauri::command]
+fn panels(id: String, st: tauri::State<Open>) -> Result<Panels, String> {
+    with(&st, |s| s.panels(&id))
+}
+
+#[tauri::command]
+fn next_issue(id: String, st: tauri::State<Open>) -> Result<Option<String>, String> {
+    with(&st, |s| Ok(s.next_issue(&id)))
+}
+
+#[tauri::command]
 fn start_path() -> Option<String> {
     std::env::args().nth(1)
 }
@@ -60,7 +70,7 @@ fn main() {
     tauri::Builder::default()
         .manage(Open::default())
         .invoke_handler(tauri::generate_handler![
-            open, set_target, undo, save, start_path
+            open, set_target, undo, save, panels, next_issue, start_path
         ])
         .run(tauri::generate_context!())
         .expect("prevod desktop failed to start");

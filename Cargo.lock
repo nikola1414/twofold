@@ -1093,8 +1093,12 @@ dependencies = [
  "prevod-core",
  "prevod-pkg",
  "prevod-project",
+ "prevod-qa",
+ "prevod-term",
+ "prevod-tm",
  "prevod-xliff",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
