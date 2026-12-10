@@ -9,8 +9,7 @@ Read your role file in `roles/` before doing anything.
 |---|---|---|---|---|
 | Project manager (PM) | Claude Code | `#w1-6` | `translation-tool` (main) | roles/pm.md |
 | Coder (main features) | Claude Code, Opus 5.5 low effort | `#w1-19` | `translation-tool-coder` | roles/coder.md |
-| Chore coder + GitHub (merges PRs) | Antigravity | `#w1-20` | `prevod-chore` | roles/chore.md |
-| Reviewer | Antigravity | `#w1-21` | `prevod-review` | roles/reviewer.md |
+| Reviewer + GitHub merger + chores | Claude Code, Sonnet 5.5 high | `#w1-23` | `prevod-review` (reviews), `prevod-chore` (chores) | roles/reviewer.md, roles/chore.md |
 | Owner (human) | - | - | - | only via NEEDS-HUMAN.md |
 
 Marketing has no pane right now; its tasks are paused (roles/marketing.md kept for later).
@@ -23,7 +22,7 @@ Private repo: `https://github.com/nikola1414/prevod` (remote `origin`). It stays
 - Nobody pushes to `main`. Every change reaches main through a pull request.
 - Branch names: `task/<ID>` (coder), `chore/<ID>` (chore coder), `pm/<date>-<slug>` (PM board/docs).
 - A PR merges only when: CI is green AND the reviewer posted `APPROVED` on it (code PRs). PM board/docs PRs (`pm/*`) need CI only.
-- Only the chore coder (`#w1-20`) merges (exception: the PM may merge its own `pm/*` PRs once CI is green), with `gh pr merge <n> --merge --delete-branch` (merge commit, never squash or rebase: local main must stay fast-forwardable).
+- Only the chore coder (`#w1-23`) merges (exception: the PM may merge its own `pm/*` PRs once CI is green), with `gh pr merge <n> --merge --delete-branch` (merge commit, never squash or rebase: local main must stay fast-forwardable).
 - All agents use the same GitHub account, so GitHub "Approve" is impossible on our own PRs. The reviewer's verdict is a PR comment whose first line is `APPROVED` or `CHANGES REQUESTED`.
 - PR title: `<ID>: <summary>`. PR body: what changed, how it was tested, `Closes` nothing (no issues yet).
 
@@ -39,14 +38,14 @@ Private repo: `https://github.com/nikola1414/prevod` (remote `origin`). It stays
 
 ## How to talk to each other
 
-Use the wmux tool `send_message` with `to` set to the pane tag, e.g. `to: "#w1-21"`.
+Use the wmux tool `send_message` with `to` set to the pane tag, e.g. `to: "#w1-23"`.
 Keep messages short and always start with the task ID.
 Do not post to channels; `send_message` is what wakes the other agent up.
 If a tool for wmux is not loaded, load it with ToolSearch `select:mcp__wmux__send_message`.
 
 Message types:
 - `<ID> READY FOR REVIEW: PR #<n>` - coder or chore coder -> reviewer
-- `<ID> APPROVED: PR #<n>` - reviewer -> author, chore coder (#w1-20) and PM
+- `<ID> APPROVED: PR #<n>` - reviewer -> author, chore coder (#w1-23) and PM
 - `<ID> CHANGES REQUESTED: PR #<n>` - reviewer -> author and PM
 - `<ID> MERGED: PR #<n>` - chore coder -> author and PM
 - `<ID> DONE` / `<ID> BLOCKED: <reason>` - anyone -> PM
