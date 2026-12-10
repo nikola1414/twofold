@@ -170,6 +170,7 @@ fn run(n: usize, queries: usize) -> Measured {
     for q in &qs {
         let t = Instant::now();
         let mut best = 0;
+        std::thread::sleep(std::time::Duration::from_millis(3)); // scratch: deliberate slow-down
         let cands = tm.candidates(q, "en-US", "de-DE", CANDIDATES).unwrap();
         cand_ms.push(t.elapsed().as_secs_f64() * 1000.0);
         for c in cands {
