@@ -1,0 +1,6 @@
+# Baseline for the CI bench check: `prevod-bench 20000 1000 --check bench/baseline.txt`.
+# CI fails when import time or lookup p95 is more than 50% above these numbers in all 3
+# attempts. Measured on the GitHub ubuntu-latest runner (not a dev machine): to refresh after a
+# deliberate change, copy the numbers from the "attempt" line of a green CI run.
+import_s=1.0           # TMX import of 20,000 entries, seconds (provisional: local Windows run)
+lookup_p95_ms=7.8      # p95 of 1,000 lookups (candidates + scoring), milliseconds (provisional)

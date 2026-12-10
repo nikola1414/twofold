@@ -1,7 +1,8 @@
 //! TM benchmark (architecture 4.4): synthetic TMX, import time, lookup p50/p95.
 //!
-//! `cargo run --release -p prevod-bench -- <entries> [queries]`
+//! `cargo run --release -p prevod-bench -- <entries> [queries] [--check <baseline>]`
 //! Everything is generated from a fixed seed, so a run is reproducible on one machine.
+//! `--check` is the CI regression gate: see `bench/baseline.txt`.
 
 use std::io::{BufReader, BufWriter, Write};
 use std::time::Instant;
@@ -102,11 +103,14 @@ impl log::Log for Stderr {
     fn flush(&self) {}
 }
 
-fn main() {
-    let _ = log::set_logger(&Stderr).map(|()| log::set_max_level(log::LevelFilter::Warn));
-    let args: Vec<String> = std::env::args().skip(1).collect();
-    let n: usize = args.first().and_then(|a| a.parse().ok()).unwrap_or(100_000);
-    let queries: usize = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(1_000);
+/// What one run measured.
+struct Measured {
+    row: String,
+    import_s: f64,
+    p95_ms: f64,
+}
+
+fn run(n: usize, queries: usize) -> Measured {
     let dir = std::env::temp_dir().join(format!("prevod-bench-{n}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -182,7 +186,7 @@ fn main() {
         pct(&cand_ms, 0.5),
         pct(&cand_ms, 0.95)
     );
-    println!(
+    let row = format!(
         "| {n} | {:.1} MB | {gen_s:.1} s | {import_s:.1} s | {:.2} ms | {:.2} ms | {} | {hits}/{} |",
         size as f64 / 1e6,
         pct(&ms, 0.5),
@@ -191,4 +195,59 @@ fn main() {
         qs.len()
     );
     let _ = std::fs::remove_dir_all(&dir);
+    Measured {
+        row,
+        import_s,
+        p95_ms: pct(&ms, 0.95),
+    }
+}
+
+/// A run may fail the gate only if every attempt does: shared CI machines are noisy, a real
+/// regression is slow every time.
+const ATTEMPTS: usize = 3;
+/// A figure may be this much above the baseline (50%).
+const LIMIT: f64 = 1.5;
+
+/// `key=value` lines of the baseline file; `#` starts a comment.
+fn baseline(path: &str, key: &str) -> f64 {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    text.lines()
+        .filter_map(|l| l.split('#').next()?.split_once('='))
+        .find(|(k, _)| k.trim() == key)
+        .and_then(|(_, v)| v.trim().parse().ok())
+        .unwrap_or_else(|| panic!("{path}: no number for {key}"))
+}
+
+fn main() {
+    let _ = log::set_logger(&Stderr).map(|()| log::set_max_level(log::LevelFilter::Warn));
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let check = args.iter().position(|a| a == "--check").map(|i| {
+        let file = args.get(i + 1).cloned().expect("--check needs a file");
+        args.drain(i..=i + 1);
+        file
+    });
+    let n: usize = args.first().and_then(|a| a.parse().ok()).unwrap_or(100_000);
+    let queries: usize = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(1_000);
+    let Some(file) = check else {
+        println!("{}", run(n, queries).row);
+        return;
+    };
+    let (max_import, max_p95) = (
+        baseline(&file, "import_s") * LIMIT,
+        baseline(&file, "lookup_p95_ms") * LIMIT,
+    );
+    for attempt in 1..=ATTEMPTS {
+        let r = run(n, queries);
+        println!("{}", r.row);
+        println!(
+            "attempt {attempt}: import {:.2} s (max {max_import:.2}), lookup p95 {:.2} ms (max {max_p95:.2})",
+            r.import_s, r.p95_ms
+        );
+        if r.import_s <= max_import && r.p95_ms <= max_p95 {
+            println!("bench check: ok");
+            return;
+        }
+    }
+    eprintln!("bench check: FAILED, more than 50% over {file} in all {ATTEMPTS} attempts");
+    std::process::exit(1);
 }
