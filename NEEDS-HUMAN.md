@@ -17,6 +17,8 @@ Agents add items under "Open" as `- [ ]` lines, never under "Done". Owner: tick 
 - [ ] Phase 2 started before the Phase 1 gate (decision log in TASKS.md). Veto here if you want the team to wait.
 - [ ] Phase 2 gate, later: install OmegaT for the benchmark comparison, and find 3 translators for a blind review of fuzzy match scores.
 - [ ] Phase 3 gate (T-030): run the agent gate with a real local model, since no Ollama is on the build machine. Install Ollama, `ollama pull qwen2.5`, then in the repo: `cargo run --release -p prevod-bench --bin agent-gate -- --provider ollama:qwen2.5 --report bench/agent-gate.md`. The figure to read is "zero tag or number QA errors".
+- [ ] v0.1 release (after C-004/C-005 merge): the Release workflow builds UNSIGNED installers into a draft GitHub Release. Decide: ship v0.1 unsigned (users see SmartScreen/Gatekeeper warnings), or buy a Windows code-signing certificate and an Apple Developer account (99 USD/yr) and add the secrets. Flatpak is not built; say if you want it. To release: `git tag v0.1.0 && git push origin v0.1.0` (agents never tag main releases without you), then publish the draft release.
+- [ ] Phase 4 gate: find 5 beta translators to finish a real paid job end to end in Prevod (installer from the draft release).
 
 ## Done
 
