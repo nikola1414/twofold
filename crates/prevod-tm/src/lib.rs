@@ -62,6 +62,50 @@ impl Entry {
     }
 }
 
+/// Runs as the inner XML of a TMX `<seg>`: tags as `<bpt>`/`<ept>`/`<ph>` with their id,
+/// so [`Entry::source_runs`] gives the same tags back.
+pub fn seg_xml(rt: &RichText) -> String {
+    let mut out = String::new();
+    for r in rt {
+        match r {
+            Run::Text(t) => out += &escape(t.as_str()),
+            Run::Tag { id, kind, .. } => {
+                let name = match kind {
+                    prevod_core::TagKind::Open => "bpt",
+                    prevod_core::TagKind::Close => "ept",
+                    prevod_core::TagKind::Standalone => "ph",
+                };
+                out += &format!("<{name} id=\"{}\"></{name}>", escape(id.as_str()));
+            }
+        }
+    }
+    out
+}
+
+/// Now as a TMX date, `YYYYMMDDThhmmssZ` (UTC).
+pub fn tmx_now() -> String {
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let (days, rem) = ((secs / 86400) as i64, secs % 86400);
+    // Civil date from days since 1970-01-01 (H. Hinnant's algorithm).
+    let z = days + 719468;
+    let era = z.div_euclid(146097);
+    let doe = z - era * 146097;
+    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let y = yoe + era * 400 + i64::from(m <= 2);
+    format!(
+        "{y:04}{m:02}{d:02}T{:02}{:02}{:02}Z",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60
+    )
+}
+
 /// TMX inline tags (bpt/ept/ph/it/ut) become opaque `Run::Tag`s.
 fn seg_runs(xml: &str) -> Result<RichText, Error> {
     prevod_xliff::runs(xml.as_bytes()).map_err(|e| Error(e.0))
@@ -464,6 +508,54 @@ impl Tm {
                 context_post: r.get(8)?,
             })?;
         }
+        Ok(())
+    }
+
+    /// Stores a translation the human confirmed. An entry with the same languages, source
+    /// and context gets the new target and date instead of a second entry.
+    pub fn upsert(&mut self, e: &Entry) -> Result<(), Error> {
+        let updated = self.conn.execute(
+            "UPDATE tu SET target = ?1, date = ?2 WHERE src_lang = ?3 AND tgt_lang = ?4
+             AND source = ?5 AND ctx_pre IS ?6 AND ctx_post IS ?7",
+            params![
+                e.target,
+                e.date,
+                e.src_lang,
+                e.tgt_lang,
+                e.source,
+                e.context_pre,
+                e.context_post
+            ],
+        )?;
+        if updated > 0 {
+            return Ok(());
+        }
+        let norm = normalize(&e.source_runs()?);
+        self.conn.execute(
+            "INSERT INTO tu (src_lang, tgt_lang, source, target, norm, client, domain, date, ctx_pre, ctx_post)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                e.src_lang,
+                e.tgt_lang,
+                e.source,
+                e.target,
+                norm,
+                e.client,
+                e.domain,
+                e.date,
+                e.context_pre,
+                e.context_post
+            ],
+        )?;
+        let pair = pair_key(&e.src_lang, &e.tgt_lang);
+        let mut w = self
+            .grams
+            .index
+            .writer::<tantivy::TantivyDocument>(WRITER_BYTES)?;
+        w.add_document(self.grams.doc(self.conn.last_insert_rowid(), &pair, &norm))?;
+        // ponytail: one index commit per confirm; batch if confirming gets slow.
+        w.commit()?;
+        self.grams.reader.reload()?;
         Ok(())
     }
 

@@ -337,3 +337,55 @@ fn context_gives_101() {
     // No stored context never gives 101.
     assert!(!Entry::default().same_context(Some("a"), Some("b")));
 }
+
+#[test]
+fn upsert_adds_once_and_keeps_tags() {
+    let tag = |id: &str, kind| Run::Tag {
+        id: id.into(),
+        kind,
+        original_xml: vec![],
+    };
+    let src = vec![
+        Run::Text("Click <".into()),
+        tag("1", TagKind::Open),
+        Run::Text("Save".into()),
+        tag("1", TagKind::Close),
+        tag("2", TagKind::Standalone),
+    ];
+    let xml = prevod_tm::seg_xml(&src);
+    let mut tm = Tm::in_memory().unwrap();
+    let mut e = Entry {
+        src_lang: "en".into(),
+        tgt_lang: "de".into(),
+        source: xml,
+        target: "Auf Speichern".into(),
+        date: Some(prevod_tm::tmx_now()),
+        context_pre: Some("Before.".into()),
+        ..Entry::default()
+    };
+    tm.upsert(&e).unwrap();
+    let back = tm.entries().unwrap()[0].source_runs().unwrap();
+    let strip = |rt: &[Run]| {
+        rt.iter()
+            .map(|r| match r {
+                Run::Tag { id, kind, .. } => format!("{id}{kind:?}"),
+                Run::Text(t) => t.clone(),
+            })
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(strip(&back), strip(&src));
+    e.target = "Klicken Sie auf Speichern".into();
+    tm.upsert(&e).unwrap();
+    assert_eq!(tm.len().unwrap(), 1);
+    assert_eq!(tm.entries().unwrap()[0].target, e.target);
+    // Other context: a separate entry.
+    e.context_pre = None;
+    tm.upsert(&e).unwrap();
+    assert_eq!(tm.len().unwrap(), 2);
+    assert_eq!(tm.candidates(&src, "en", "de", 5).unwrap().len(), 2);
+    let d = prevod_tm::tmx_now();
+    assert!(
+        d.len() == 16 && d.starts_with("20") && d.ends_with('Z'),
+        "{d}"
+    );
+}
