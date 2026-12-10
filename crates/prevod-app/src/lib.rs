@@ -480,7 +480,52 @@ impl Session {
             )
             .map_err(|e| format!("{e:?}"))?;
         self.undo.push((tx, vec![id.to_string()]));
+        self.learn(&[id.to_string()])?;
         Ok(self.row(id, self.match_pct(id)))
+    }
+
+    /// Confirmed segments go to the project memory with their neighbours as context.
+    /// Anything not confirmed, locked or empty is skipped; no memory, no-op. Undo leaves
+    /// the entry (architecture 4.4).
+    fn learn(&mut self, ids: &[String]) -> Result<(), String> {
+        let Some(tm) = &mut self.tm else {
+            return Ok(());
+        };
+        let all: Vec<&Segment> = self
+            .f
+            .project
+            .files
+            .iter()
+            .flat_map(|f| &f.units)
+            .flat_map(|u| &u.segments)
+            .collect();
+        let date = prevod_tm::tmx_now();
+        for (i, s) in all.iter().enumerate() {
+            if !ids.contains(&s.id)
+                || s.state != State::Confirmed
+                || s.locked
+                || prevod_qa::text(&s.target).trim().is_empty()
+            {
+                continue;
+            }
+            let near = |j: Option<usize>| {
+                j.and_then(|j| all.get(j))
+                    .map(|s| prevod_qa::text(&s.source))
+            };
+            let e = prevod_tm::Entry {
+                src_lang: self.ctx.src_lang.clone(),
+                tgt_lang: self.ctx.tgt_lang.clone(),
+                source: prevod_tm::seg_xml(&s.source),
+                target: prevod_tm::seg_xml(&s.target),
+                date: Some(date.clone()),
+                context_pre: near(i.checked_sub(1)),
+                context_post: near(Some(i + 1)),
+                ..Default::default()
+            };
+            tm.upsert(&e)
+                .map_err(|e| format!("confirmed, but the memory was not updated: {}", e.0))?;
+        }
+        Ok(())
     }
 
     /// Undo the last edit, accept, reject or agent run; returns the rows it restored
@@ -636,11 +681,14 @@ impl Session {
         } else {
             State::Draft
         };
-        self.decide(ids, |s, id| Write {
+        let rows = self.decide(ids, |s, id| Write {
             segment_id: id.to_string(),
             target: s.f.project.segment(id).expect("pending").target.clone(),
             state,
-        })
+        })?;
+        let done: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
+        self.learn(&done)?;
+        Ok(rows)
     }
 
     /// The human rejects agent drafts: each gets back its target and state from before.
@@ -1022,6 +1070,48 @@ mod tests {
         let p = s.panels("4").unwrap();
         assert!(p.issues.iter().any(|i| i.code == "spelling"), "{p:?}");
         drop(s);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn confirm_teaches_the_memory_once() {
+        let (dir, file) = project_with_settings("learn");
+        let mem = dir.join("mem.sqlite");
+        let count = || {
+            let tm = prevod_tm::Tm::open(&mem).unwrap();
+            (tm.len().unwrap(), tm.entries().unwrap())
+        };
+        let (n0, _) = count();
+        let mut s = Session::open(&file).unwrap();
+        // A draft never reaches the memory.
+        s.set_target("3", "Die Datei öffnen.", false).unwrap();
+        s.set_target("3", "Die Datei öffnen.", true).unwrap();
+        s.set_target("3", "Datei öffnen.", true).unwrap();
+        // Agent drafts only after a human accept.
+        s.agent_run(&Mock(Default::default()), &|_, _| {}).unwrap();
+        drop(s);
+        let (n, entries) = count();
+        assert_eq!(n, n0 + 1, "re-confirm updates, drafts are not stored");
+        let e = entries.last().unwrap();
+        assert_eq!(e.target, "Datei öffnen.");
+        assert_eq!(
+            e.context_pre.as_deref(),
+            Some("Price: 1,000.50 EUR <net> today")
+        );
+        assert_eq!(e.context_post.as_deref(), Some("Wait 5 minutes."));
+        let mut s = Session::open(&file).unwrap();
+        let m = &s.panels("3").unwrap().matches[0];
+        assert_eq!((m.score, m.target.as_str()), (101, "Datei öffnen."));
+        s.agent_run(&Mock(Default::default()), &|_, _| {}).unwrap();
+        s.accept(&["2".to_string()], true).unwrap();
+        drop(s);
+        assert_eq!(count().0, n0 + 2);
+        // Without a memory in the settings, confirming still works.
+        std::fs::write(dir.join(SETTINGS_FILE), "{}").unwrap();
+        let mut s = Session::open(&file).unwrap();
+        s.set_target("4", "Warten.", true).unwrap();
+        drop(s);
+        assert_eq!(count().0, n0 + 2);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }
