@@ -89,6 +89,22 @@ fn words<'a>(text: &'a str, st: Option<&Stemmer>) -> Vec<(usize, &'a str, String
 }
 
 impl Termbase {
+    /// A glossary file: `.csv` by extension, else TBX.
+    pub fn load(path: &std::path::Path) -> Result<Termbase, Error> {
+        let d = path.display();
+        let bytes = std::fs::read(path).map_err(|e| Error(format!("{d}: {e}")))?;
+        let is_csv = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("csv"));
+        let tb = if is_csv {
+            let text = String::from_utf8(bytes).map_err(|e| Error(format!("{d}: {e}")))?;
+            Termbase::from_csv(&text)
+        } else {
+            Termbase::from_tbx(&bytes)
+        };
+        tb.map_err(|e| Error(format!("{d}: {}", e.0)))
+    }
+
     /// Every source-language term of `src` found in `text`, with the `tgt` terms of its
     /// concept. Words match by stem ("files" finds "file"), else by exact lowercase form.
     pub fn lookup(&self, text: &str, src: &str, tgt: &str) -> Vec<Hit> {
