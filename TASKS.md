@@ -3,7 +3,7 @@
 Status values: Ready, In progress, In review, Done, Blocked.
 Only the owner of a task changes its status (PM may change any).
 
-## Current phase: All v0.1 code done (T-001..T-037, C-001..C-005). Remaining items are the owner's (NEEDS-HUMAN.md): signing decision, tag v0.1.0, beta translators, reimport testers, real-model agent gate.
+## Current phase: v0.1 code complete; closing v1 spec gaps T-038..T-040, C-006 before the owner tags v0.1.0.
 
 ## Code (owner: coder #w1-19, reviewed and merged by #w1-23)
 
@@ -71,6 +71,9 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | T-035 | Agent panel (architecture 4.8): run pretranslate (prevod-mt, provider + TM + glossary from the project settings file) on the open project, show progress and the cost estimate before any request, then list agent drafts with accept/reject, one by one and in bulk. Accept is a human command (Origin::Human, may Confirm); reject clears the draft target. Logic in prevod-app, UI only calls commands. | Tests with the mock provider: run writes Draft only; bulk accept confirms only the selected drafts via the human path; reject restores the previous target; undo works | Done |
 | T-036 | Project list screen + spelling in the app: recent projects (path, format, progress by state) kept in the per-user data dir, open/remove from list; spelling issues from prevod-qa (T-022) in the QA panel when the project settings name a Hunspell dictionary path. | Tests for the recent-list command (add, dedupe, remove, missing file) and that spelling issues reach the QA panel command | Done |
 | T-037 | Follow-ups from the PR #34 review: nit 6 (doc comment on `spelling`), nit 7 (unparsable recent.json reads as empty; write temp file then rename; test), nit 8 (ignore file drops while the work area is inert). | Test for the recent.json recovery; nits addressed | Done |
+| T-038 | Confirm writes to the TM (architecture 4.4): a human confirm in the app (Ctrl+Enter, and Accept in the agent panel) adds the segment to the project TM from prevod.json (source, target, both languages, prev/next source as context, date); confirming again updates that entry instead of duplicating it; undo of the confirm does not need to remove it. Agent drafts and unconfirmed edits never reach the TM. Locked or empty targets skipped. If prevod.json names no TM, nothing happens. | Tests: confirm adds one entry with context; re-confirm updates, no duplicate; draft never written; new entry is then found by lookup at 100/101 | Ready |
+| T-039 | DeepL provider in prevod-mt (architecture 4.7): `deepl:<free|pro>` spec, inline tags sent as XML with tag_handling=xml and restored to the original runs, key from the keychain/env like the others, counted in the cost guard (characters). Tests on the local mock HTTP server only. | Tests: tags preserved, Draft only, estimate before any request, bad key error is clear | Ready |
+| T-040 | Privacy indicator (architecture 8): the app title bar shows "Local only" when the project has no provider or an ollama: provider on localhost, otherwise "Sends text to: <host>" (OpenAI-compatible endpoint host or DeepL). Logic as a tested command in prevod-app. | Test per provider kind; UI shows it | Ready |
 
 ## Chores (owner: reviewer/merger #w1-23 between reviews; reviewed by the PM #w1-6)
 
@@ -81,6 +84,7 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | C-003 | `.github/dependabot.yml` for cargo and github-actions, weekly, max 3 open PRs. | File merged, YAML valid | Done |
 | C-004 | Release workflow `.github/workflows/release.yml`: on `v*` tag and workflow_dispatch, build the Tauri app unsigned (Windows NSIS/MSI, macOS dmg, Linux AppImage) plus the `prevod` CLI binaries, upload as a draft GitHub Release (draft only; the owner publishes). Signing and Flatpak are NOT in this task (owner items). Document in README how to build installers locally. | Workflow YAML valid; a workflow_dispatch run on the PR branch produces the artifacts (or the PR explains why it cannot run before merge) | Done |
 | C-005 | README for v0.1 after T-034..T-036 merge: app screenshots described in text (no fake images), features as built, honest limitations (unsigned builds, untested against real Trados/memoQ reimport, gates pending). | README merged | Done |
+| C-006 | Benchmark regression in CI (architecture 7.6): a quick bench (fixed seed, about 20k entries, release build) on ubuntu PR CI that fails when lookup p95 or import time regresses more than 50% over a baseline file committed in bench/. Keep it under 2 minutes of CI. | CI step green; a deliberate slow-down in a scratch run fails it (describe in PR) | Ready |
 
 ## Marketing (owner: marketing; PAUSED, no pane assigned)
 
