@@ -15,6 +15,7 @@
   aside h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: .75rem 0 .25rem; }
   aside ol, aside ul { margin: 0; padding-left: 1.2rem; } aside li { margin-bottom: .4rem; }
   .score { font-weight: 600; } .add { background: light-dark(#d9f2df, #1f4a2c); } .del { text-decoration: line-through; background: light-dark(#f7dada, #4a1f1f); }
+  .drafts { list-style: none; padding: 0; } .drafts label { display: flex; gap: .4rem; }
   .bad { color: light-dark(#b02a2a, #f07878); } .blocker { color: light-dark(#b02a2a, #f07878); font-weight: 600; }
   table { border-collapse: collapse; width: 100%; table-layout: fixed; }
   th, td { border-bottom: 1px solid #8883; padding: .35rem .5rem; vertical-align: top; text-align: left; overflow-wrap: anywhere; }
@@ -49,6 +50,11 @@
   <h2>Memory</h2><ol id="tm"></ol>
   <h2>Glossary</h2><ul id="terms"></ul>
   <h2>QA</h2><ul id="qa"></ul>
+  <h2>Agent</h2>
+  <p><button type="button" id="estimate">Pretranslate...</button> <button type="button" id="run" hidden>Run</button></p>
+  <p id="agent" role="status"></p>
+  <p><button type="button" id="accept">Accept selected</button> <button type="button" id="acceptAll">Accept all</button> <button type="button" id="reject">Reject selected</button></p>
+  <ul id="drafts" class="drafts"></ul>
 </aside>
 </div>
 <div id="keys"><kbd>Ctrl+Enter</kbd> confirm and next &nbsp; <kbd>Ctrl+Insert</kbd> copy source &nbsp; <kbd>Ctrl+T</kbd> insert next tag &nbsp; <kbd>Ctrl+Shift+Z</kbd> undo segment edit &nbsp; <kbd>Ctrl+S</kbd> save &nbsp; <kbd>Ctrl+1..5</kbd> insert match &nbsp; <kbd>F8</kbd> next QA issue</div>

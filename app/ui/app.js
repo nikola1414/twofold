@@ -62,8 +62,10 @@ const el = (tag, text, cls) => {
 };
 
 async function showPanels(id) {
+  matches = [];
   let p;
   try { p = await invoke("panels", { id }); } catch (e) { status(String(e)); return; }
+  if (id !== currentId) return;
   matches = p.matches;
   $("tm").replaceChildren(...p.matches.map((m, k) => {
     const li = el("li");
@@ -134,6 +136,7 @@ async function open(path) {
       body.append(tr);
     }
     status(path + ": " + rows.length + " segments");
+    showDrafts();
     focusRow(rows.findIndex((r) => !r.locked && r.state !== "confirmed"));
   } catch (e) {
     status(String(e));
@@ -155,8 +158,9 @@ document.addEventListener("keydown", async (e) => {
   if (e.ctrlKey && e.shiftKey && (e.key === "Z" || e.key === "z")) {
     e.preventDefault();
     try {
-      const r = await invoke("undo");
-      if (r) { update(r); focusRow(rows.findIndex((x) => x.id === r.id)); } else status("Nothing to undo");
+      const rs = await invoke("undo");
+      rs.forEach(update);
+      if (rs.length) { focusRow(rows.findIndex((x) => x.id === rs[0].id)); showDrafts(); } else status("Nothing to undo");
     } catch (err) { status(String(err)); }
     return;
   }
@@ -194,6 +198,57 @@ document.addEventListener("keydown", async (e) => {
     });
     if (tag) ta.setRangeText(tag, ta.selectionStart, ta.selectionEnd, "end");
   }
+});
+
+// Agent panel: estimate first, then run; drafts are accepted or rejected by the human.
+async function showDrafts() {
+  let ds;
+  try { ds = await invoke("agent_drafts"); } catch { return; }
+  $("drafts").replaceChildren(...ds.map((r) => {
+    const li = el("li"), lab = el("label"), cb = el("input");
+    cb.type = "checkbox";
+    cb.value = r.id;
+    lab.append(cb, el("span", r.id + ": " + r.target));
+    li.append(lab);
+    return li;
+  }));
+}
+
+async function decide(cmd, all) {
+  const ids = [...$("drafts").querySelectorAll("input")].filter((c) => all || c.checked).map((c) => c.value);
+  if (!ids.length) return;
+  try {
+    const rs = await invoke(cmd, cmd === "accept" ? { ids, confirm: true } : { ids });
+    rs.forEach(update);
+    status((cmd === "accept" ? "Accepted " : "Rejected ") + rs.length + " draft(s)");
+  } catch (e) { status(String(e)); }
+  showDrafts();
+}
+
+$("estimate").addEventListener("click", async () => {
+  try {
+    const e = await invoke("agent_estimate");
+    $("agent").textContent = e.segments + " segment(s) to " + e.provider + " (" +
+      (e.sends_text_out ? "text leaves this machine" : "local") + "), about " + e.chars +
+      " characters / " + e.tokens + " tokens; " + e.from_memory + " from memory.";
+    $("run").hidden = false;
+  } catch (e) { $("agent").textContent = String(e); }
+});
+$("run").addEventListener("click", async () => {
+  $("run").hidden = true;
+  $("agent").textContent = "Running...";
+  try {
+    const rs = await invoke("agent_run");
+    rs.forEach(update);
+    $("agent").textContent = rs.length + " draft(s) written.";
+  } catch (e) { $("agent").textContent = String(e); }
+  showDrafts();
+});
+$("accept").addEventListener("click", () => decide("accept", false));
+$("acceptAll").addEventListener("click", () => decide("accept", true));
+$("reject").addEventListener("click", () => decide("reject", false));
+window.__TAURI__.event.listen("agent-progress", (e) => {
+  $("agent").textContent = "Running... " + e.payload[0] + " / " + e.payload[1];
 });
 
 $("open").addEventListener("submit", (e) => { e.preventDefault(); open($("path").value.trim()); });

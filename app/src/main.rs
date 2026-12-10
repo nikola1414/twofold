@@ -1,9 +1,10 @@
-//! Prevod desktop editor (T-031, T-033, T-034). Every command calls prevod_app::Session.
+//! Prevod desktop editor (T-031, T-033, T-034, T-035). Every command calls prevod_app::Session.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::Mutex;
 
-use prevod_app::{Panels, Row, Session};
+use prevod_app::{AgentEstimate, Panels, Row, Session};
+use tauri::Emitter;
 
 #[derive(Default)]
 struct Open(Mutex<Option<Session>>);
@@ -32,7 +33,7 @@ fn set_target(
 }
 
 #[tauri::command]
-fn undo(st: tauri::State<Open>) -> Result<Option<Row>, String> {
+fn undo(st: tauri::State<Open>) -> Result<Vec<Row>, String> {
     with(&st, |s| s.undo())
 }
 
@@ -62,6 +63,37 @@ fn next_issue(id: String, st: tauri::State<Open>) -> Result<Option<String>, Stri
 }
 
 #[tauri::command]
+fn agent_estimate(st: tauri::State<Open>) -> Result<AgentEstimate, String> {
+    with(&st, |s| s.agent_estimate(s.provider()?.as_ref()))
+}
+
+/// Async so the window stays responsive; progress goes out as "agent-progress" [done, total].
+#[tauri::command(async)]
+fn agent_run(app: tauri::AppHandle, st: tauri::State<Open>) -> Result<Vec<Row>, String> {
+    with(&st, |s| {
+        let p = s.provider()?;
+        s.agent_run(p.as_ref(), &|d, t| {
+            let _ = app.emit("agent-progress", (d, t));
+        })
+    })
+}
+
+#[tauri::command]
+fn agent_drafts(st: tauri::State<Open>) -> Result<Vec<Row>, String> {
+    with(&st, |s| Ok(s.agent_drafts()))
+}
+
+#[tauri::command]
+fn accept(ids: Vec<String>, confirm: bool, st: tauri::State<Open>) -> Result<Vec<Row>, String> {
+    with(&st, |s| s.accept(&ids, confirm))
+}
+
+#[tauri::command]
+fn reject(ids: Vec<String>, st: tauri::State<Open>) -> Result<Vec<Row>, String> {
+    with(&st, |s| s.reject(&ids))
+}
+
+#[tauri::command]
 fn start_path() -> Option<String> {
     std::env::args().nth(1)
 }
@@ -70,7 +102,18 @@ fn main() {
     tauri::Builder::default()
         .manage(Open::default())
         .invoke_handler(tauri::generate_handler![
-            open, set_target, undo, save, panels, next_issue, start_path
+            open,
+            set_target,
+            undo,
+            save,
+            panels,
+            next_issue,
+            agent_estimate,
+            agent_run,
+            agent_drafts,
+            accept,
+            reject,
+            start_path
         ])
         .run(tauri::generate_context!())
         .expect("prevod desktop failed to start");

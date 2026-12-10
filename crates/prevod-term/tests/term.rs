@@ -84,3 +84,14 @@ fn stemmed_and_exact_lookup() {
     assert_eq!(tb.lookup("ファイル を 開く", "ja", "en").len(), 1);
     assert!(tb.lookup("nothing", "ja", "en").is_empty());
 }
+
+#[test]
+fn load_picks_the_format_by_extension() {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic/term");
+    let tbx = Termbase::load(&dir.join("v2.tbx")).unwrap();
+    assert_eq!(tbx, Termbase::from_tbx(&corpus("v2.tbx")).unwrap());
+    let csv = Termbase::load(&dir.join("glossary.csv")).unwrap();
+    let text = String::from_utf8(corpus("glossary.csv")).unwrap();
+    assert_eq!(csv, Termbase::from_csv(&text).unwrap());
+    assert!(Termbase::load(&dir.join("missing.tbx")).is_err());
+}

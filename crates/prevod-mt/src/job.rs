@@ -15,6 +15,8 @@ pub struct Context<'a> {
     pub tm: Option<&'a prevod_tm::Tm>,
     pub terms: prevod_term::Termbase,
     pub style: String,
+    /// Called after each segment is planned for writing: (done, total).
+    pub progress: Option<&'a dyn Fn(usize, usize)>,
 }
 
 #[derive(Debug, Clone, Default)]
@@ -143,7 +145,11 @@ pub fn pretranslate(
     }
 
     let mut writes = Vec::new();
-    for p in plans {
+    let total = plans.len();
+    for (done, p) in plans.into_iter().enumerate() {
+        if let Some(f) = cx.progress {
+            f(done, total);
+        }
         let (id, target) = match p {
             Plan::Memory(id, t) => (id, t),
             Plan::Mt(id, r) => {
@@ -165,6 +171,10 @@ pub fn pretranslate(
             target,
             state: State::Draft,
         });
+    }
+
+    if let Some(f) = cx.progress {
+        f(total, total);
     }
 
     // Through the core layer as an agent transaction: always Draft.
