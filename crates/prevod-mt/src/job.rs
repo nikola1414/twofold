@@ -133,7 +133,7 @@ pub fn pretranslate(
             Plan::Memory(..) => None,
         })
         .collect();
-    let estimate = crate::estimate(&reqs);
+    let estimate = provider.estimate(&reqs);
     let from_memory = plans.len() - reqs.len();
     on_estimate(&estimate, from_memory);
     if dry_run {
@@ -153,9 +153,8 @@ pub fn pretranslate(
         let (id, target) = match p {
             Plan::Memory(id, t) => (id, t),
             Plan::Mt(id, r) => {
-                let (system, user) = crate::prompt(&r);
                 let reply = provider
-                    .translate(&system, &user)
+                    .translate_request(&r)
                     .map_err(|e| Error(format!("segment {id}: {}", e.0)))?;
                 let source = &doc
                     .segments
