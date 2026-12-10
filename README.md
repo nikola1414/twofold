@@ -46,6 +46,21 @@ cargo fmt --all -- --check
 cargo clippy --all-targets -- -D warnings
 ```
 
+## Build installers locally
+
+The desktop app (`app/`, Tauri 2) is outside the Cargo workspace. Node (for `npx`) and Rust are required. Linux also needs `libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf`; Windows needs WebView2 (already on Windows 10/11).
+
+```sh
+cd app
+npx @tauri-apps/cli@2 build --bundles nsis      # Windows: nsis, msi
+npx @tauri-apps/cli@2 build --bundles dmg       # macOS
+npx @tauri-apps/cli@2 build --bundles appimage  # Linux
+```
+
+Installers land in `app/target/release/bundle/`. They are unsigned: Windows SmartScreen and macOS Gatekeeper warn on first run. The CLI alone: `cargo build --release -p prevod-cli` (binary `target/release/prevod`).
+
+Releases: pushing a `v*` tag runs `.github/workflows/release.yml`, which builds all of the above and attaches them to a draft GitHub Release for the owner to publish. The workflow can also be started by hand (Actions, Release, Run workflow) to get the files as run artifacts without a release.
+
 ## License
 
 Apache-2.0.
