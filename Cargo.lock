@@ -1100,6 +1100,7 @@ dependencies = [
  "prevod-xliff",
  "serde",
  "serde_json",
+ "spellbook",
 ]
 
 [[package]]
@@ -1123,6 +1124,7 @@ dependencies = [
  "prevod-mcp",
  "prevod-mt",
  "prevod-pkg",
+ "prevod-project",
  "prevod-qa",
  "prevod-term",
  "prevod-tm",

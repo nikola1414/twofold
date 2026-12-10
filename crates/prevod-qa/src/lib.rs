@@ -189,6 +189,15 @@ pub fn terms(source: &RichText, target: &RichText, ctx: &Ctx) -> Vec<Issue> {
 
 /// Words of the target the Hunspell dictionary does not know. Words with digits are
 /// skipped (codes, versions). The user supplies the dictionary; none ship with Prevod.
+/// A Hunspell pair: `x.dic` with `x.aff` next to it.
+pub fn load_dictionary(dic: &std::path::Path) -> Result<spellbook::Dictionary, String> {
+    let read = |p: &std::path::Path| {
+        std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    spellbook::Dictionary::new(&read(&dic.with_extension("aff"))?, &read(dic)?)
+        .map_err(|e| format!("{}: {e}", dic.display()))
+}
+
 pub fn spelling(target: &RichText, dict: &spellbook::Dictionary) -> Vec<Issue> {
     use unicode_segmentation::UnicodeSegmentation;
     let t = text(target);

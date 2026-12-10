@@ -9,7 +9,8 @@
   form { display: flex; gap: .5rem; padding: .5rem; border-bottom: 1px solid #8884; }
   form input { flex: 1; font: inherit; padding: .3rem .5rem; }
   #status { padding: .25rem .5rem; color: var(--muted); font-size: 12px; }
-  #work { flex: 1; display: flex; min-height: 0; }
+  #projects { flex: 1; overflow: auto; } .gone { color: var(--muted); text-decoration: line-through; }
+  #work:not([hidden]) { flex: 1; display: flex; min-height: 0; }
   main { flex: 1; overflow: auto; }
   aside { width: 22rem; overflow: auto; border-left: 1px solid #8884; padding: 0 .5rem; font-size: 13px; }
   aside h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: .75rem 0 .25rem; }
@@ -37,9 +38,17 @@
   <input id="path" placeholder="Path to .xlf, .xliff, .sdlxliff, .mqxliff or .sdlppx (or drop a file on the window)" autocomplete="off">
   <button>Open</button>
   <button type="button" id="save">Save</button>
+  <button type="button" id="showProjects">Projects</button>
 </form>
 <div id="status" role="status">No file open.</div>
-<div id="work">
+<section id="projects" aria-label="Recent projects">
+  <table>
+    <thead><tr><th>Project</th><th class="st">Format</th><th>Progress</th><th class="st"></th></tr></thead>
+    <tbody id="recent"></tbody>
+  </table>
+  <p id="norecent">No recent projects. Open a file above.</p>
+</section>
+<div id="work" hidden>
 <main>
   <table>
     <thead><tr><th class="id">#</th><th>Source</th><th>Target</th><th class="st">State</th><th class="pct">Match</th></tr></thead>

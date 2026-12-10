@@ -158,16 +158,8 @@ fn qa(
     json: bool,
 ) -> Result<(String, bool), String> {
     let terms = term.map(load_terms).transpose()?.unwrap_or_default();
-    // Hunspell pair: `x.dic` with `x.aff` next to it.
     let dict = dict
-        .map(|d| {
-            let aff = std::path::Path::new(d).with_extension("aff");
-            let read = |p: &std::path::Path| {
-                std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))
-            };
-            spellbook::Dictionary::new(&read(&aff)?, &read(d.as_ref())?)
-                .map_err(|e| format!("{d}: {e}"))
-        })
+        .map(|d| prevod_qa::load_dictionary(std::path::Path::new(d)))
         .transpose()?;
     let doc = load(path)?;
     let ctx = prevod_qa::Ctx {

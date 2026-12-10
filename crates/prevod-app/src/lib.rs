@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use prevod_core::{Origin, RichText, Segment, State, TxId, Write, from_tag_text, to_tag_text};
 use prevod_project::{Opened, Saved, seg_id};
@@ -43,6 +43,8 @@ pub struct Settings {
     pub endpoint: Option<String>,
     /// Style notes sent with every MT request.
     pub styleguide: Option<PathBuf>,
+    /// Hunspell dictionary (`x.dic`, with `x.aff` next to it) for spelling issues.
+    pub dictionary: Option<PathBuf>,
 }
 
 pub const SETTINGS_FILE: &str = "prevod.json";
@@ -59,9 +61,14 @@ impl Settings {
         };
         let mut s: Settings =
             serde_json::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
-        for p in [&mut s.tm, &mut s.glossary, &mut s.styleguide]
-            .into_iter()
-            .flatten()
+        for p in [
+            &mut s.tm,
+            &mut s.glossary,
+            &mut s.styleguide,
+            &mut s.dictionary,
+        ]
+        .into_iter()
+        .flatten()
         {
             *p = dir.join(&*p);
         }
@@ -130,12 +137,74 @@ pub struct AgentEstimate {
     pub from_memory: usize,
 }
 
+/// A project in the recent list (`recent.json` in the per-user data dir).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Recent {
+    pub path: PathBuf,
+    /// "sdlppx", "xliff12", "xliff2", "sdlxliff" or "mqxliff".
+    pub format: String,
+    /// Segments by state, as of the last open or save.
+    pub progress: BTreeMap<String, usize>,
+    /// The file is gone (set when listing, not stored).
+    #[serde(skip_deserializing)]
+    pub missing: bool,
+}
+
+/// How many projects the recent list keeps.
+pub const RECENT_MAX: usize = 20;
+
+/// Where the recent list lives.
+pub fn recent_file() -> Result<PathBuf, String> {
+    Ok(prevod_project::data_dir()?.join("recent.json"))
+}
+
+/// The recent list, newest first; an absent list is empty.
+pub fn recent_list(file: &Path) -> Result<Vec<Recent>, String> {
+    let text = match std::fs::read_to_string(file) {
+        Ok(t) => t,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(format!("{}: {e}", file.display())),
+    };
+    let mut v: Vec<Recent> =
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", file.display()))?;
+    for r in &mut v {
+        r.missing = !r.path.exists();
+    }
+    Ok(v)
+}
+
+fn recent_write(file: &Path, v: &[Recent]) -> Result<(), String> {
+    if let Some(d) = file.parent() {
+        std::fs::create_dir_all(d).map_err(|e| format!("{}: {e}", d.display()))?;
+    }
+    let text = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
+    std::fs::write(file, text).map_err(|e| format!("{}: {e}", file.display()))
+}
+
+/// Puts `entry` first, dropping an older entry for the same path.
+pub fn recent_add(file: &Path, entry: Recent) -> Result<Vec<Recent>, String> {
+    let mut v = recent_list(file)?;
+    v.retain(|r| r.path != entry.path);
+    v.insert(0, entry);
+    v.truncate(RECENT_MAX);
+    recent_write(file, &v)?;
+    Ok(v)
+}
+
+pub fn recent_remove(file: &Path, path: &Path) -> Result<Vec<Recent>, String> {
+    let mut v = recent_list(file)?;
+    v.retain(|r| r.path != path);
+    recent_write(file, &v)?;
+    Ok(v)
+}
+
 /// An open file or package being edited by the human.
 pub struct Session {
     f: Opened,
     settings: Settings,
     tm: Option<prevod_tm::Tm>,
     ctx: prevod_qa::Ctx,
+    dict: Option<spellbook::Dictionary>,
     /// Transactions, newest last, for undo, with the segments each changed.
     undo: Vec<(TxId, Vec<String>)>,
     /// Target and state before an agent draft, for reject.
@@ -162,14 +231,44 @@ impl Session {
             tgt_lang: f.project.tgt_lang.clone(),
             terms,
         };
+        let dict = set
+            .dictionary
+            .as_deref()
+            .map(prevod_qa::load_dictionary)
+            .transpose()?;
         Ok(Session {
             f,
             settings: set,
             tm,
             ctx,
+            dict,
             undo: Vec::new(),
             before_agent: HashMap::new(),
         })
+    }
+
+    /// This project as a recent-list entry.
+    pub fn recent(&self) -> Recent {
+        let format = if self.f.package {
+            "sdlppx".to_string()
+        } else {
+            self.f
+                .project
+                .files
+                .first()
+                .map(|f| format!("{:?}", f.format).to_lowercase())
+                .unwrap_or_default()
+        };
+        let mut progress = BTreeMap::new();
+        for r in self.rows() {
+            *progress.entry(r.state.to_string()).or_default() += 1;
+        }
+        Recent {
+            path: std::path::absolute(&self.f.path).unwrap_or(self.f.path.clone()),
+            format,
+            progress,
+            missing: false,
+        }
     }
 
     fn segments(&self) -> impl Iterator<Item = &Segment> {
@@ -281,6 +380,9 @@ impl Session {
             let mut v = prevod_qa::check(&s.source, &s.target, &self.ctx);
             if let Some(&max) = self.f.max_len.get(&s.id) {
                 v.extend(prevod_qa::length(&s.target, max));
+            }
+            if let Some(d) = &self.dict {
+                v.extend(prevod_qa::spelling(&s.target, d));
             }
             out.extend(v.into_iter().map(|i| (s.id.clone(), i)));
         }
@@ -857,6 +959,59 @@ mod tests {
         .unwrap();
         let s = Session::open(&file).unwrap();
         assert_eq!(s.provider().unwrap().name(), "ollama:m");
+        drop(s);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn recent_list_adds_dedupes_removes_and_flags_missing() {
+        let (dir, file) = project_with_settings("recent");
+        let list = dir.join("data/recent.json");
+        assert!(recent_list(&list).unwrap().is_empty());
+        let s = Session::open(&file).unwrap();
+        let e = s.recent();
+        assert_eq!(e.format, "xliff12");
+        assert_eq!(e.progress["new"], 2);
+        assert_eq!(e.progress["translated"], 2);
+        let pkg = Session::open(&corpus("pkg/sample.sdlppx"))
+            .unwrap()
+            .recent();
+        assert_eq!(pkg.format, "sdlppx");
+        recent_add(&list, e.clone()).unwrap();
+        recent_add(&list, pkg.clone()).unwrap();
+        let v = recent_add(&list, e.clone()).unwrap();
+        assert_eq!(v, [e.clone(), pkg.clone()], "deduped, newest first");
+        assert_eq!(recent_list(&list).unwrap(), v);
+        let v = recent_remove(&list, &pkg.path).unwrap();
+        assert_eq!(v, [e]);
+        drop(s);
+        std::fs::remove_file(&file).unwrap();
+        let v = recent_list(&list).unwrap();
+        assert!(v[0].missing);
+        assert!(Session::open(&v[0].path).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn spelling_issues_reach_the_qa_panel() {
+        let (dir, file) = project_with_settings("spell");
+        for f in ["tiny.aff", "tiny.dic"] {
+            std::fs::copy(corpus(&format!("spell/{f}")), dir.join(f)).unwrap();
+        }
+        let s = Session::open(&file).unwrap();
+        assert!(
+            !s.panels("4")
+                .unwrap()
+                .issues
+                .iter()
+                .any(|i| i.code == "spelling")
+        );
+        drop(s);
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"dictionary": "tiny.dic"}"#).unwrap();
+        let mut s = Session::open(&file).unwrap();
+        s.set_target("4", "Hello wrld.", false).unwrap();
+        let p = s.panels("4").unwrap();
+        assert!(p.issues.iter().any(|i| i.code == "spelling"), "{p:?}");
         drop(s);
         std::fs::remove_dir_all(&dir).unwrap();
     }

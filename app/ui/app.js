@@ -122,6 +122,33 @@ function focusRow(i) {
   ta?.scrollIntoView({ block: "nearest" });
 }
 
+function showProjects(on) {
+  $("projects").hidden = !on;
+  $("work").hidden = on;
+  if (on) loadRecent();
+}
+
+async function loadRecent(list) {
+  try { list = list || await invoke("recent_list"); } catch (e) { status(String(e)); return; }
+  $("norecent").hidden = list.length > 0;
+  $("recent").replaceChildren(...list.map((r) => {
+    const tr = el("tr");
+    const name = el("td", r.path + (r.missing ? " (file not found)" : ""), r.missing ? "gone" : "");
+    const prog = Object.entries(r.progress).map(([k, n]) => n + " " + k).join(", ");
+    const act = el("td");
+    const o = el("button", "Open");
+    o.disabled = r.missing;
+    o.addEventListener("click", () => open(r.path));
+    const x = el("button", "Remove");
+    x.addEventListener("click", async () => {
+      try { loadRecent(await invoke("recent_remove", { path: r.path })); } catch (e) { status(String(e)); }
+    });
+    act.append(o, " ", x);
+    tr.append(name, el("td", r.format), el("td", prog), act);
+    return tr;
+  }));
+}
+
 async function open(path) {
   if (!path) return;
   $("path").value = path;
@@ -135,6 +162,7 @@ async function open(path) {
       render(r, tr);
       body.append(tr);
     }
+    showProjects(false);
     status(path + ": " + rows.length + " segments");
     showDrafts();
     focusRow(rows.findIndex((r) => !r.locked && r.state !== "confirmed"));
@@ -237,11 +265,14 @@ $("estimate").addEventListener("click", async () => {
 $("run").addEventListener("click", async () => {
   $("run").hidden = true;
   $("agent").textContent = "Running...";
+  // The session is busy until the run ends: block the editor instead of freezing on it.
+  $("work").inert = $("open").inert = true;
   try {
     const rs = await invoke("agent_run");
     rs.forEach(update);
     $("agent").textContent = rs.length + " draft(s) written.";
   } catch (e) { $("agent").textContent = String(e); }
+  $("work").inert = $("open").inert = false;
   showDrafts();
 });
 $("accept").addEventListener("click", () => decide("accept", false));
@@ -253,7 +284,8 @@ window.__TAURI__.event.listen("agent-progress", (e) => {
 
 $("open").addEventListener("submit", (e) => { e.preventDefault(); open($("path").value.trim()); });
 $("save").addEventListener("click", save);
+$("showProjects").addEventListener("click", () => showProjects($("projects").hidden));
 window.__TAURI__.webview.getCurrentWebview().onDragDropEvent((e) => {
   if (e.payload.type === "drop" && e.payload.paths.length) open(e.payload.paths[0]);
 });
-invoke("start_path").then(open);
+invoke("start_path").then((p) => (p ? open(p) : showProjects(true)));
