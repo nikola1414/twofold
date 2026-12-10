@@ -3,7 +3,7 @@
 Status values: Ready, In progress, In review, Done, Blocked.
 Only the owner of a task changes its status (PM may change any).
 
-## Current phase: Phases 1-3 code complete (gates wait on the owner). Phase 4 editor app code done (T-031..T-036); remaining for v0.1: T-037 follow-ups, C-004 first release run, C-005 README. Then owner items: signing, beta translators, tag v0.1.
+## Current phase: All v0.1 code done (T-001..T-037, C-001..C-005). Remaining items are the owner's (NEEDS-HUMAN.md): signing decision, tag v0.1.0, beta translators, reimport testers, real-model agent gate.
 
 ## Code (owner: coder #w1-19, reviewed and merged by #w1-23)
 
@@ -70,7 +70,7 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | T-034 | Side panels: memory matches (top 5 with score and word diff, Ctrl+1..5 inserts), glossary hits, QA issues for the current segment and a "next issue" key. Reuses prevod-tm / prevod-term / prevod-qa; TM and glossary chosen via a project settings file. | Tests for the commands behind each panel | Done |
 | T-035 | Agent panel (architecture 4.8): run pretranslate (prevod-mt, provider + TM + glossary from the project settings file) on the open project, show progress and the cost estimate before any request, then list agent drafts with accept/reject, one by one and in bulk. Accept is a human command (Origin::Human, may Confirm); reject clears the draft target. Logic in prevod-app, UI only calls commands. | Tests with the mock provider: run writes Draft only; bulk accept confirms only the selected drafts via the human path; reject restores the previous target; undo works | Done |
 | T-036 | Project list screen + spelling in the app: recent projects (path, format, progress by state) kept in the per-user data dir, open/remove from list; spelling issues from prevod-qa (T-022) in the QA panel when the project settings name a Hunspell dictionary path. | Tests for the recent-list command (add, dedupe, remove, missing file) and that spelling issues reach the QA panel command | Done |
-| T-037 | Follow-ups from the PR #34 review: nit 6 (doc comment on `spelling`), nit 7 (unparsable recent.json reads as empty; write temp file then rename; test), nit 8 (ignore file drops while the work area is inert). | Test for the recent.json recovery; nits addressed | Ready |
+| T-037 | Follow-ups from the PR #34 review: nit 6 (doc comment on `spelling`), nit 7 (unparsable recent.json reads as empty; write temp file then rename; test), nit 8 (ignore file drops while the work area is inert). | Test for the recent.json recovery; nits addressed | Done |
 
 ## Chores (owner: reviewer/merger #w1-23 between reviews; reviewed by the PM #w1-6)
 
@@ -79,8 +79,8 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | C-001 | Root README.md adapted from marketing/README-draft.md: what it is, status (pre-alpha, private), honest limitations, how to build and test (`cargo test --all`), crate list. No install instructions for binaries that do not exist, no claims beyond what the code does. | README.md merged | Done |
 | C-002 | `.github/pull_request_template.md` (What, How tested, checklist: fmt/clippy/test green, no real customer data, no AI attribution, task ID in title). CI: add `concurrency` with cancel-in-progress per ref, and `Swatinem/rust-cache@v2` to cut Actions minutes. | Template present; CI green on the PR | Done |
 | C-003 | `.github/dependabot.yml` for cargo and github-actions, weekly, max 3 open PRs. | File merged, YAML valid | Done |
-| C-004 | Release workflow `.github/workflows/release.yml`: on `v*` tag and workflow_dispatch, build the Tauri app unsigned (Windows NSIS/MSI, macOS dmg, Linux AppImage) plus the `prevod` CLI binaries, upload as a draft GitHub Release (draft only; the owner publishes). Signing and Flatpak are NOT in this task (owner items). Document in README how to build installers locally. | Workflow YAML valid; a workflow_dispatch run on the PR branch produces the artifacts (or the PR explains why it cannot run before merge) | In review (PR #31) |
-| C-005 | README for v0.1 after T-034..T-036 merge: app screenshots described in text (no fake images), features as built, honest limitations (unsigned builds, untested against real Trados/memoQ reimport, gates pending). | README merged | Ready (after T-036) |
+| C-004 | Release workflow `.github/workflows/release.yml`: on `v*` tag and workflow_dispatch, build the Tauri app unsigned (Windows NSIS/MSI, macOS dmg, Linux AppImage) plus the `prevod` CLI binaries, upload as a draft GitHub Release (draft only; the owner publishes). Signing and Flatpak are NOT in this task (owner items). Document in README how to build installers locally. | Workflow YAML valid; a workflow_dispatch run on the PR branch produces the artifacts (or the PR explains why it cannot run before merge) | Done |
+| C-005 | README for v0.1 after T-034..T-036 merge: app screenshots described in text (no fake images), features as built, honest limitations (unsigned builds, untested against real Trados/memoQ reimport, gates pending). | README merged | Done |
 
 ## Marketing (owner: marketing; PAUSED, no pane assigned)
 
@@ -106,6 +106,8 @@ Spec: docs/architecture.md 4.8. New crate: prevod-app (Tauri, web UI, no front-e
 | M-012 | Update README draft and posts with real Phase 1 numbers from PM (44 tests, 25 corpus files, formats); week-2 post draft. | marketing/README-draft.md, marketing/posts/2026-12-13.md | Done |
 
 ## Decision log
+
+- 2026-12-10: v0.1 code complete. Release workflow verified on main (run 48559905904: Windows and Linux installers built; macOS dmg built in run 48554464861, the later macOS job was never picked up by GitHub's runners). The tag path (draft release + upload) is untested until the owner pushes v0.1.0.
 
 - 2026-12-10: Team changed (owner): Antigravity panes gone. Coder = Claude Code Opus 5.5 low (#w1-19). Reviewer + GitHub merger + chores = Claude Code Sonnet 5.5 high (#w1-23); its own chore PRs are reviewed by the PM. Phase 4 code finishes with T-034..T-036 and C-004 (unsigned release builds); signing, Flatpak and the beta-translator gate are owner items.
 
