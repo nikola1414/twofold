@@ -1091,6 +1091,7 @@ name = "prevod-app"
 version = "0.1.0"
 dependencies = [
  "prevod-core",
+ "prevod-mt",
  "prevod-pkg",
  "prevod-project",
  "prevod-qa",

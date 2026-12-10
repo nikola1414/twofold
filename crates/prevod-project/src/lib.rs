@@ -108,27 +108,43 @@ pub struct Saved {
 }
 
 impl Opened {
+    /// Segments of file `fi` that differ from the file as opened; no target and an empty
+    /// target are the same.
+    fn edits(&self, fi: usize) -> Vec<Edit> {
+        self.docs[fi]
+            .1
+            .segments
+            .iter()
+            .filter_map(|orig| {
+                let s = self.project.segment(&seg_id(self.package, fi, &orig.id))?;
+                let before = orig.target.clone().unwrap_or_default();
+                (s.target != before || s.state != orig.state).then(|| Edit {
+                    id: orig.id.clone(),
+                    target: s.target.clone(),
+                    state: s.state,
+                })
+            })
+            .collect()
+    }
+
+    /// Every file as it would be saved now, parsed again (for jobs that read documents).
+    pub fn current_docs(&self) -> Result<Vec<Xliff12>, String> {
+        (0..self.docs.len())
+            .map(|fi| {
+                let bytes = self.docs[fi].1.save(&self.edits(fi)).map_err(|e| e.0)?;
+                Xliff12::parse(bytes).map_err(|e| e.0)
+            })
+            .collect()
+    }
+
     /// Write every segment that differs from the file as opened to `dest`. A package is
     /// written as a return package (only changed entries replaced); `dest` must not be
     /// the source package. A single file may be saved over itself: it is backed up first.
     pub fn save(&self, dest: &Path) -> Result<Saved, String> {
-        // Changed segments per file; no target and an empty target are the same.
         let mut changed = HashMap::new();
         let mut n = 0;
         for (fi, (name, doc)) in self.docs.iter().enumerate() {
-            let edits: Vec<Edit> = doc
-                .segments
-                .iter()
-                .filter_map(|orig| {
-                    let s = self.project.segment(&seg_id(self.package, fi, &orig.id))?;
-                    let before = orig.target.clone().unwrap_or_default();
-                    (s.target != before || s.state != orig.state).then(|| Edit {
-                        id: orig.id.clone(),
-                        target: s.target.clone(),
-                        state: s.state,
-                    })
-                })
-                .collect();
+            let edits = self.edits(fi);
             if !edits.is_empty() || !self.package {
                 n += edits.len();
                 changed.insert(name.clone(), doc.save(&edits).map_err(|e| e.0)?);

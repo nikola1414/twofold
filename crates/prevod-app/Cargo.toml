@@ -12,6 +12,7 @@ prevod-core = { path = "../prevod-core" }
 prevod-xliff = { path = "../prevod-xliff" }
 prevod-pkg = { path = "../prevod-pkg" }
 prevod-project = { path = "../prevod-project" }
+prevod-mt = { path = "../prevod-mt" }
 prevod-qa = { path = "../prevod-qa" }
 prevod-term = { path = "../prevod-term" }
 prevod-tm = { path = "../prevod-tm" }

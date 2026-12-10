@@ -70,6 +70,7 @@ pub fn run(a: Args) -> Result<String, String> {
             .map(|p| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}")))
             .transpose()?
             .unwrap_or_default(),
+        progress: None,
     };
     let name = provider.name();
 
