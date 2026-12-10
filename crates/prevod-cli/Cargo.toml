@@ -19,6 +19,7 @@ prevod-mt = { path = "../prevod-mt" }
 prevod-pkg = { path = "../prevod-pkg" }
 unicode-segmentation = "1"
 spellbook = "0.4"
+prevod-project = { path = "../prevod-project" }
 
 [dev-dependencies]
 serde_json = "1"

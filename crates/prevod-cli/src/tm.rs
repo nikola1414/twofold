@@ -12,23 +12,7 @@ pub const USAGE: &str = "       prevod tm import <file.tmx> --name <tm>\n       
 /// How many matches lookup shows.
 const SHOWN: usize = 5;
 
-/// `PREVOD_DATA_DIR`, else the platform's per-user data dir, plus `prevod`.
-fn data_dir() -> Result<PathBuf, String> {
-    if let Some(d) = std::env::var_os("PREVOD_DATA_DIR") {
-        return Ok(d.into());
-    }
-    let env = |k| std::env::var_os(k).map(PathBuf::from);
-    let base = if cfg!(windows) {
-        env("APPDATA")
-    } else if cfg!(target_os = "macos") {
-        env("HOME").map(|h| h.join("Library/Application Support"))
-    } else {
-        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))
-    };
-    Ok(base
-        .ok_or("no per-user data dir; set PREVOD_DATA_DIR")?
-        .join("prevod"))
-}
+use prevod_project::data_dir;
 
 fn tm_path(name: &str) -> Result<PathBuf, String> {
     let ok = !name.is_empty()

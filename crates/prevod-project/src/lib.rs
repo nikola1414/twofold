@@ -18,6 +18,24 @@ pub struct Opened {
     pub max_len: BTreeMap<String, usize>,
 }
 
+/// `PREVOD_DATA_DIR`, else the platform's per-user data dir, plus `prevod`.
+pub fn data_dir() -> Result<PathBuf, String> {
+    if let Some(d) = std::env::var_os("PREVOD_DATA_DIR") {
+        return Ok(d.into());
+    }
+    let env = |k| std::env::var_os(k).map(PathBuf::from);
+    let base = if cfg!(windows) {
+        env("APPDATA")
+    } else if cfg!(target_os = "macos") {
+        env("HOME").map(|h| h.join("Library/Application Support"))
+    } else {
+        env("XDG_DATA_HOME").or_else(|| env("HOME").map(|h| h.join(".local/share")))
+    };
+    Ok(base
+        .ok_or("no per-user data dir; set PREVOD_DATA_DIR")?
+        .join("prevod"))
+}
+
 pub fn is_package(path: &Path) -> bool {
     path.extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("sdlppx") || e.eq_ignore_ascii_case("sdlrpx"))

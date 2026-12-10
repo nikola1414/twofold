@@ -1,9 +1,9 @@
-//! Prevod desktop editor (T-031, T-033, T-034, T-035). Every command calls prevod_app::Session.
+//! Prevod desktop editor (T-031, T-033, T-034, T-035, T-036). Every command calls prevod_app::Session.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::Mutex;
 
-use prevod_app::{AgentEstimate, Panels, Row, Session};
+use prevod_app::{AgentEstimate, Panels, Recent, Row, Session};
 use tauri::Emitter;
 
 #[derive(Default)]
@@ -18,6 +18,7 @@ fn with<T>(st: &Open, f: impl FnOnce(&mut Session) -> Result<T, String>) -> Resu
 fn open(path: String, st: tauri::State<Open>) -> Result<Vec<Row>, String> {
     let s = Session::open(std::path::Path::new(&path))?;
     let rows = s.rows();
+    remember(&s);
     *st.0.lock().map_err(|e| e.to_string())? = Some(s);
     Ok(rows)
 }
@@ -41,6 +42,7 @@ fn undo(st: tauri::State<Open>) -> Result<Vec<Row>, String> {
 fn save(st: tauri::State<Open>) -> Result<String, String> {
     with(&st, |s| {
         let r = s.save()?;
+        remember(s);
         Ok(format!(
             "Saved {} changed segment(s) to {}{}",
             r.changed_segments,
@@ -93,6 +95,23 @@ fn reject(ids: Vec<String>, st: tauri::State<Open>) -> Result<Vec<Row>, String> 
     with(&st, |s| s.reject(&ids))
 }
 
+/// Best effort: a recent list that cannot be written must not block open or save.
+fn remember(s: &Session) {
+    if let Ok(f) = prevod_app::recent_file() {
+        let _ = prevod_app::recent_add(&f, s.recent());
+    }
+}
+
+#[tauri::command]
+fn recent_list() -> Result<Vec<Recent>, String> {
+    prevod_app::recent_list(&prevod_app::recent_file()?)
+}
+
+#[tauri::command]
+fn recent_remove(path: String) -> Result<Vec<Recent>, String> {
+    prevod_app::recent_remove(&prevod_app::recent_file()?, std::path::Path::new(&path))
+}
+
 #[tauri::command]
 fn start_path() -> Option<String> {
     std::env::args().nth(1)
@@ -113,6 +132,8 @@ fn main() {
             agent_drafts,
             accept,
             reject,
+            recent_list,
+            recent_remove,
             start_path
         ])
         .run(tauri::generate_context!())

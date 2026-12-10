@@ -17,6 +17,7 @@ prevod-qa = { path = "../prevod-qa" }
 prevod-term = { path = "../prevod-term" }
 prevod-tm = { path = "../prevod-tm" }
 serde_json = "1"
+spellbook = "0.4"
 serde = { version = "1", features = ["derive"] }
 
 [dev-dependencies]
