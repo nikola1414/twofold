@@ -76,6 +76,44 @@ impl Settings {
     }
 }
 
+/// Host of a URL: `https://h:1/x` -> `h`.
+fn host(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |x| x.1);
+    let auth = rest.split(['/', '?']).next().unwrap_or(rest);
+    let auth = auth.rsplit_once('@').map_or(auth, |x| x.1);
+    if let Some(v6) = auth.strip_prefix('[') {
+        return v6.split(']').next().unwrap_or(v6).to_string();
+    }
+    auth.split(':').next().unwrap_or(auth).to_lowercase()
+}
+
+/// The title-bar privacy line (architecture 8): "Local only" with no provider or an
+/// Ollama on this machine, else "Sends text to: <host>". Mirrors the provider defaults
+/// of prevod-mt without opening the keychain.
+pub fn privacy(provider: Option<&str>, endpoint: Option<&str>) -> String {
+    let Some(spec) = provider else {
+        return "Local only".into();
+    };
+    let kind = spec.split(':').next().unwrap_or(spec);
+    let url = match (endpoint, kind) {
+        (Some(e), _) => e.to_string(),
+        (None, "ollama") => {
+            std::env::var("OLLAMA_HOST").unwrap_or_else(|_| "http://localhost:11434".into())
+        }
+        (None, "openai") => "https://api.openai.com/v1".into(),
+        (None, "deepl") if spec.ends_with(":pro") => "https://api.deepl.com".into(),
+        (None, "deepl") => "https://api-free.deepl.com".into(),
+        (None, _) => return format!("Sends text to: {spec} (unknown provider)"),
+    };
+    let h = host(&url);
+    let local = matches!(h.as_str(), "localhost" | "127.0.0.1" | "::1" | "0.0.0.0");
+    if kind == "ollama" && local {
+        "Local only".into()
+    } else {
+        format!("Sends text to: {h}")
+    }
+}
+
 /// A memory match for the panel; `target` is ready to insert (Ctrl+1..5).
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 pub struct TmMatch {
@@ -542,6 +580,14 @@ impl Session {
         ids.iter()
             .map(|id| self.row(id, self.match_pct(id)))
             .collect()
+    }
+
+    /// The privacy line for the title bar.
+    pub fn privacy(&self) -> String {
+        privacy(
+            self.settings.provider.as_deref(),
+            self.settings.endpoint.as_deref(),
+        )
     }
 
     /// The provider named in the settings file.
@@ -1112,6 +1158,47 @@ mod tests {
         s.set_target("4", "Warten.", true).unwrap();
         drop(s);
         assert_eq!(count().0, n0 + 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn privacy_line_per_provider() {
+        let p = |prov, ep| privacy(prov, ep);
+        assert_eq!(p(None, None), "Local only");
+        assert_eq!(
+            p(Some("ollama:m"), Some("http://127.0.0.1:11434")),
+            "Local only"
+        );
+        assert_eq!(
+            p(Some("ollama:m"), Some("http://localhost:11434/")),
+            "Local only"
+        );
+        assert_eq!(
+            p(Some("ollama:m"), Some("http://gpu-box.lan:11434")),
+            "Sends text to: gpu-box.lan"
+        );
+        assert_eq!(p(Some("openai:gpt"), None), "Sends text to: api.openai.com");
+        assert_eq!(
+            p(Some("openai:m"), Some("https://openrouter.ai/api/v1")),
+            "Sends text to: openrouter.ai"
+        );
+        // A local OpenAI-compatible server is still reported: only Ollama is assumed local.
+        assert_eq!(
+            p(Some("openai:m"), Some("http://localhost:8000/v1")),
+            "Sends text to: localhost"
+        );
+        assert_eq!(
+            p(Some("deepl:free"), None),
+            "Sends text to: api-free.deepl.com"
+        );
+        assert_eq!(p(Some("deepl:pro"), None), "Sends text to: api.deepl.com");
+        let (dir, file) = project_with_settings("privacy");
+        assert_eq!(Session::open(&file).unwrap().privacy(), "Local only");
+        std::fs::write(dir.join(SETTINGS_FILE), r#"{"provider": "deepl:pro"}"#).unwrap();
+        assert_eq!(
+            Session::open(&file).unwrap().privacy(),
+            "Sends text to: api.deepl.com"
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

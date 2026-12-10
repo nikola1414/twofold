@@ -113,6 +113,11 @@ fn recent_remove(path: String) -> Result<Vec<Recent>, String> {
 }
 
 #[tauri::command]
+fn privacy(st: tauri::State<Open>) -> Result<String, String> {
+    with(&st, |s| Ok(s.privacy()))
+}
+
+#[tauri::command]
 fn start_path() -> Option<String> {
     std::env::args().nth(1)
 }
@@ -134,6 +139,7 @@ fn main() {
             reject,
             recent_list,
             recent_remove,
+            privacy,
             start_path
         ])
         .run(tauri::generate_context!())
