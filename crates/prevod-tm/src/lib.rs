@@ -219,6 +219,8 @@ const QUERY_GRAMS: usize = 20;
 const QUERY_SHARE: usize = 30;
 /// Tantivy indexing memory per import.
 const WRITER_BYTES: usize = 256 << 20;
+/// tantivy's minimum arena for one indexing thread; plenty for confirms.
+const SMALL_WRITER_BYTES: usize = 15_000_000;
 
 /// Candidate retrieval index (architecture 4.4): one document per entry, one term per
 /// distinct source trigram, prefixed with the language pair so a lookup is a single OR
@@ -394,6 +396,70 @@ pub struct Import {
 pub struct Tm {
     conn: Connection,
     grams: Grams,
+    /// The indexing thread `upsert` starts; stopped before imports, which need the writer.
+    indexer: Option<Indexer>,
+}
+
+impl Drop for Tm {
+    fn drop(&mut self) {
+        if let Some(ix) = self.indexer.take() {
+            ix.stop();
+        }
+    }
+}
+
+enum IndexMsg {
+    Add(Box<tantivy::TantivyDocument>),
+    Flush(std::sync::mpsc::Sender<()>),
+}
+
+/// One small tantivy writer on its own thread: adds, then commits and reloads the reader
+/// once per burst of documents.
+struct Indexer {
+    tx: std::sync::mpsc::Sender<IndexMsg>,
+    thread: std::thread::JoinHandle<()>,
+}
+
+impl Indexer {
+    fn start(g: &Grams) -> Result<Indexer, Error> {
+        let mut w = g
+            .index
+            .writer_with_num_threads::<tantivy::TantivyDocument>(1, SMALL_WRITER_BYTES)?;
+        let reader = g.reader.clone();
+        let (tx, rx) = std::sync::mpsc::channel::<IndexMsg>();
+        let thread = std::thread::spawn(move || {
+            let mut waiting = Vec::new();
+            while let Ok(first) = rx.recv() {
+                let mut dirty = false;
+                let mut msg = Some(first);
+                while let Some(m) = msg.take().or_else(|| rx.try_recv().ok()) {
+                    match m {
+                        IndexMsg::Add(d) => {
+                            if let Err(e) = w.add_document(*d) {
+                                eprintln!("warning: search index: {e}");
+                            }
+                            dirty = true;
+                        }
+                        IndexMsg::Flush(done) => waiting.push(done),
+                    }
+                }
+                if dirty && let Err(e) = w.commit().map(|_| ()).and_then(|()| reader.reload()) {
+                    eprintln!("warning: search index: {e}");
+                }
+                for done in waiting.drain(..) {
+                    let _ = done.send(());
+                }
+            }
+            let _ = w.wait_merging_threads();
+        });
+        Ok(Indexer { tx, thread })
+    }
+
+    /// Commits what is queued, then ends the thread and its writer.
+    fn stop(self) {
+        drop(self.tx);
+        let _ = self.thread.join();
+    }
 }
 
 impl Tm {
@@ -425,7 +491,11 @@ impl Tm {
         }
         // The SQLite postings of memories made before T-025.
         conn.execute_batch("DROP TABLE IF EXISTS post;")?;
-        let tm = Tm { conn, grams };
+        let tm = Tm {
+            conn,
+            grams,
+            indexer: None,
+        };
         // An index that does not match the entries (older memory, interrupted import)
         // is rebuilt from the stored normalized sources.
         if tm.grams.len() != tm.len()? as u64 {
@@ -451,6 +521,11 @@ impl Tm {
         w.commit()?;
         self.grams.reader.reload()?;
         Ok(())
+    }
+
+    /// Segments in the retrieval index (each commit can add one; merges remove them).
+    pub fn index_segments(&self) -> usize {
+        self.grams.reader.searcher().segment_readers().len()
     }
 
     pub fn len(&self) -> Result<usize, Error> {
@@ -514,23 +589,26 @@ impl Tm {
     /// Stores a translation the human confirmed. An entry with the same languages, source
     /// and context gets the new target and date instead of a second entry.
     pub fn upsert(&mut self, e: &Entry) -> Result<(), Error> {
-        let updated = self.conn.execute(
-            "UPDATE tu SET target = ?1, date = ?2 WHERE src_lang = ?3 AND tgt_lang = ?4
-             AND source = ?5 AND ctx_pre IS ?6 AND ctx_post IS ?7",
-            params![
-                e.target,
-                e.date,
-                e.src_lang,
-                e.tgt_lang,
-                e.source,
-                e.context_pre,
-                e.context_post
-            ],
-        )?;
-        if updated > 0 {
+        // The same source is among its own trigram candidates: no full-table scan.
+        // ponytail: over 50 entries with the same normalized source (only numbers differ)
+        // can hide it and store a duplicate; add an index on source if that shows up.
+        let runs = e.source_runs()?;
+        let same = self
+            .candidates(&runs, &e.src_lang, &e.tgt_lang, CANDIDATES)?
+            .into_iter()
+            .find(|c| {
+                c.entry.source == e.source
+                    && c.entry.context_pre == e.context_pre
+                    && c.entry.context_post == e.context_post
+            });
+        if let Some(c) = same {
+            self.conn.execute(
+                "UPDATE tu SET target = ?1, date = ?2 WHERE id = ?3",
+                params![e.target, e.date, c.id],
+            )?;
             return Ok(());
         }
-        let norm = normalize(&e.source_runs()?);
+        let norm = normalize(&runs);
         self.conn.execute(
             "INSERT INTO tu (src_lang, tgt_lang, source, target, norm, client, domain, date, ctx_pre, ctx_post)
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
@@ -547,21 +625,41 @@ impl Tm {
                 e.context_post
             ],
         )?;
-        let pair = pair_key(&e.src_lang, &e.tgt_lang);
-        let mut w = self
-            .grams
-            .index
-            .writer::<tantivy::TantivyDocument>(WRITER_BYTES)?;
-        w.add_document(self.grams.doc(self.conn.last_insert_rowid(), &pair, &norm))?;
-        // ponytail: one index commit per confirm; batch if confirming gets slow.
-        w.commit()?;
-        self.grams.reader.reload()?;
+        let doc = self.grams.doc(
+            self.conn.last_insert_rowid(),
+            &pair_key(&e.src_lang, &e.tgt_lang),
+            &norm,
+        );
+        // Indexing runs on a background thread: the tantivy commit (an fsync) would
+        // otherwise dominate a confirm. SQLite already holds the entry; the index catches
+        // up within milliseconds, and an index behind SQLite is rebuilt on the next open.
+        let ix = match &self.indexer {
+            Some(ix) => ix,
+            None => self.indexer.insert(Indexer::start(&self.grams)?),
+        };
+        ix.tx
+            .send(IndexMsg::Add(Box::new(doc)))
+            .map_err(|_| Error("search index: indexing thread stopped".into()))?;
         Ok(())
+    }
+
+    /// Waits until every upsert so far is searchable.
+    pub fn flush(&self) {
+        if let Some(ix) = &self.indexer {
+            let (tx, rx) = std::sync::mpsc::channel();
+            if ix.tx.send(IndexMsg::Flush(tx)).is_ok() {
+                let _ = rx.recv();
+            }
+        }
     }
 
     /// Streams a TMX file into the memory. All or nothing: on error nothing is stored.
     /// Returns what was added and what was skipped.
     pub fn import_tmx<R: BufRead>(&mut self, r: R) -> Result<Import, Error> {
+        // tantivy allows one writer per index.
+        if let Some(ix) = self.indexer.take() {
+            ix.stop();
+        }
         let tx = self.conn.transaction()?;
         let n = {
             let mut ins = tx.prepare(
@@ -628,6 +726,8 @@ impl Tm {
         tgt_lang: &str,
         limit: usize,
     ) -> Result<Vec<Candidate>, Error> {
+        // Upserts still being indexed must be found (a re-confirm, the next segment).
+        self.flush();
         let keys = gram_keys(&normalize(source));
         if keys.is_empty() || limit == 0 {
             return Ok(Vec::new());

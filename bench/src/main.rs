@@ -1,6 +1,8 @@
 //! TM benchmark (architecture 4.4): synthetic TMX, import time, lookup p50/p95.
 //!
 //! `cargo run --release -p prevod-bench -- <entries> [queries] [--check <baseline>]`
+//! `cargo run --release -p prevod-bench -- <entries> [confirms] --confirm`: confirm latency
+//! (Ctrl+Enter in the app, writing to the memory) instead of lookups.
 //! Everything is generated from a fixed seed, so a run is reproducible on one machine.
 //! `--check` is the CI regression gate: see `bench/baseline.txt`.
 
@@ -110,7 +112,86 @@ struct Measured {
     p95_ms: f64,
 }
 
-fn run(n: usize, queries: usize) -> Measured {
+fn confirms(
+    dir: &std::path::Path,
+    db: &std::path::Path,
+    sample: &[String],
+    tw: &Words,
+    rng: &mut Rng,
+) -> String {
+    let src_words = Words::new(rng, 20_000);
+    let mut units = String::new();
+    let srcs: Vec<String> = (0..sample.len())
+        .map(|i| {
+            if i % 2 == 0 {
+                sample[i].clone()
+            } else {
+                sentence(rng, &src_words)
+            }
+        })
+        .collect();
+    for (i, s) in srcs.iter().enumerate() {
+        units += &format!(
+            "<trans-unit id=\"{i}\"><source>{s}</source></trans-unit>
+"
+        );
+    }
+    let file = dir.join("doc.xlf");
+    std::fs::write(
+        &file,
+        format!("<?xml version=\"1.0\"?><xliff version=\"1.2\"><file source-language=\"en-US\" target-language=\"de-DE\"><body>
+{units}</body></file></xliff>"),
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("prevod.json"),
+        format!(
+            "{{\"tm\": {:?}}}",
+            db.file_name().unwrap().to_str().unwrap()
+        ),
+    )
+    .unwrap();
+    let mut s = prevod_app::Session::open(&file).unwrap();
+    let mut ms = Vec::new();
+    // Think time between confirms (0 = back to back).
+    let gap: u64 = std::env::var("PREVOD_BENCH_GAP_MS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(300);
+    for i in 0..srcs.len() {
+        std::thread::sleep(std::time::Duration::from_millis(gap));
+        let t = Instant::now();
+        s.set_target(&i.to_string(), &sentence(rng, tw), true)
+            .unwrap();
+        ms.push(t.elapsed().as_secs_f64() * 1000.0);
+    }
+    drop(s);
+    let tm = Tm::open(db).unwrap();
+    // Every confirmed segment is findable at 100% or more.
+    let found = srcs
+        .iter()
+        .filter(|q| {
+            let q = vec![Run::Text(q.to_string())];
+            tm.candidates(&q, "en-US", "de-DE", CANDIDATES)
+                .unwrap()
+                .iter()
+                .any(|c| prevod_tm::score(&q, &c.entry.source_runs().unwrap(), false).score >= 100)
+        })
+        .count();
+    ms.sort_by(f64::total_cmp);
+    format!(
+        "| {} | {} | {:.1} ms | {:.1} ms | {:.1} ms | {} | {found}/{} |",
+        tm.len().unwrap(),
+        ms.len(),
+        pct(&ms, 0.5),
+        pct(&ms, 0.95),
+        ms[ms.len() - 1],
+        tm.index_segments(),
+        srcs.len()
+    )
+}
+
+fn run(n: usize, queries: usize, confirm: bool) -> Measured {
     let dir = std::env::temp_dir().join(format!("prevod-bench-{n}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
@@ -146,6 +227,16 @@ fn run(n: usize, queries: usize) -> Measured {
         .unwrap();
     let import_s = t.elapsed().as_secs_f64();
     assert_eq!(imp.added, n);
+    if confirm {
+        drop(tm);
+        let row = confirms(&dir, &db, &sample, &tgt_words, &mut rng);
+        let _ = std::fs::remove_dir_all(&dir);
+        return Measured {
+            row,
+            import_s,
+            p95_ms: 0.0,
+        };
+    }
 
     // Half the queries come from the memory (exact or one word changed), half are new text.
     let qs: Vec<RichText> = sample
@@ -221,6 +312,8 @@ fn baseline(path: &str, key: &str) -> f64 {
 fn main() {
     let _ = log::set_logger(&Stderr).map(|()| log::set_max_level(log::LevelFilter::Warn));
     let mut args: Vec<String> = std::env::args().skip(1).collect();
+    let confirm = args.iter().any(|a| a == "--confirm");
+    args.retain(|a| a != "--confirm");
     let check = args.iter().position(|a| a == "--check").map(|i| {
         let file = args.get(i + 1).cloned().expect("--check needs a file");
         args.drain(i..=i + 1);
@@ -229,7 +322,7 @@ fn main() {
     let n: usize = args.first().and_then(|a| a.parse().ok()).unwrap_or(100_000);
     let queries: usize = args.get(1).and_then(|a| a.parse().ok()).unwrap_or(1_000);
     let Some(file) = check else {
-        println!("{}", run(n, queries).row);
+        println!("{}", run(n, queries, confirm).row);
         return;
     };
     let (max_import, max_p95) = (
@@ -237,7 +330,7 @@ fn main() {
         baseline(&file, "lookup_p95_ms") * LIMIT,
     );
     for attempt in 1..=ATTEMPTS {
-        let r = run(n, queries);
+        let r = run(n, queries, false);
         println!("{}", r.row);
         println!(
             "attempt {attempt}: import {:.2} s (max {max_import:.2}), lookup p95 {:.2} ms (max {max_p95:.2})",
