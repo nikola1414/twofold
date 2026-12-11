@@ -13,6 +13,7 @@ prevod-mt = { path = "../crates/prevod-mt" }
 prevod-xliff = { path = "../crates/prevod-xliff" }
 prevod-qa = { path = "../crates/prevod-qa" }
 prevod-pkg = { path = "../crates/prevod-pkg" }
+prevod-app = { path = "../crates/prevod-app" }
 
 [[bin]]
 name = "prevod-bench"

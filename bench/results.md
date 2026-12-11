@@ -62,6 +62,37 @@ On the way: text terms like `en-us|de-de:<hex>` made the 1M import 41.6 s; 12-by
 terms brought it back to 17 s. Querying all trigrams instead of the rarest 20 made 100k
 lookups 7.8 ms.
 
+## Confirm latency (T-041)
+
+Run: `cargo run --release -p prevod-bench -- <entries> 200 --confirm`. After the import, a
+200-segment XLIFF next to the memory is opened in `prevod_app::Session` and every segment
+is confirmed through `set_target(.., confirm = true)`, the Ctrl+Enter path including the
+memory write (T-038). Half the sources are sentences from the memory, half new; all get a
+new context, so each confirm inserts. `PREVOD_BENCH_GAP_MS` (default 300) is the pause
+between confirms, standing in for typing; 0 is back to back. Afterwards the memory is
+reopened and each confirmed source must be found at 100% or more.
+
+Columns: entries after, confirms, p50, p95, max, index segments after, found.
+
+| Version | Gap | Entries | Confirms | p50 | p95 | max | Segments | Found |
+|---|---|---|---|---|---|---|---|---|
+| T-038 (writer per confirm, SQL scan) | 0 | 100,200 | 200 | 119.7 ms | 184.6 ms | 1014 ms | 208 | 200/200 |
+| T-038 | 0 | 1,000,200 | 200 | 88.2 ms | 251.4 ms | - | 6 | 200/200 |
+| T-041 | 300 ms | 100,200 | 200 | 10.8 ms | 22.5 ms | 26.7 ms | 5 | 200/200 |
+| T-041 | 0 | 100,200 | 200 | 40.5 ms | 53.8 ms | 147.1 ms | 5 | 200/200 |
+| T-041 | 300 ms | 1,000,200 | 200 | 16.7 ms | 31.3 ms | 273.7 ms | 6 | 200/200 |
+| T-041 | 0 | 1,000,200 | 200 | 53.5 ms | 68.1 ms | 405.6 ms | 6 | 200/200 |
+
+The T-038 1M max is left out: the machine slept during that run.
+
+What changed: the existing-entry check uses the trigram candidates instead of a full
+SQLite scan (35 ms at 100k, growing with size); one 15 MB tantivy writer lives on a
+background thread instead of a 256 MB writer per confirm; the commit (an fsync, about
+60 ms here) runs on that thread. A lookup waits for pending commits, so a confirmed
+segment is always found. Back to back, each confirm's lookup waits for the previous
+commit, hence the higher numbers; with typing time between confirms it is idle. The
+max is an occasional background merge.
+
 ## Windows note
 
 On Windows, creating or deleting index files sometimes fails with "Access is denied"

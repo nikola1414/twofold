@@ -389,3 +389,78 @@ fn upsert_adds_once_and_keeps_tags() {
         "{d}"
     );
 }
+
+#[test]
+fn many_quick_upserts_stay_findable_and_unique() {
+    let dir = std::env::temp_dir().join(format!("prevod-tm-many-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("m.sqlite");
+    // Words, not digits: numbers normalize to the same placeholder.
+    let word = |i: usize| -> String {
+        [i / 26 % 26, i % 26]
+            .iter()
+            .map(|&k| (b'a' + k as u8) as char)
+            .collect::<String>()
+            .repeat(2)
+    };
+    let entry = |i: usize, t: &str| Entry {
+        src_lang: "en".into(),
+        tgt_lang: "de".into(),
+        source: format!("Confirmed sentence {} about the printer.", word(i)),
+        target: t.into(),
+        ..Entry::default()
+    };
+    let n = 150;
+    let mut tm = Tm::open(&path).unwrap();
+    for i in 0..n {
+        tm.upsert(&entry(i, "a")).unwrap();
+        // Back-to-back re-confirm of the same segment updates, never duplicates.
+        tm.upsert(&entry(i, "b")).unwrap();
+    }
+    tm.flush();
+    assert_eq!(tm.len().unwrap(), n);
+    let found = |tm: &Tm| {
+        (0..n)
+            .filter(|&i| {
+                let q = vec![Run::Text(entry(i, "").source)];
+                tm.candidates(&q, "en", "de", 5)
+                    .unwrap()
+                    .iter()
+                    .any(|c| c.entry.source == entry(i, "").source && c.entry.target == "b")
+            })
+            .count()
+    };
+    assert_eq!(found(&tm), n);
+    drop(tm);
+    // Reopened: the index matches SQLite without a rebuild, everything still found.
+    let tm = Tm::open(&path).unwrap();
+    assert_eq!(found(&tm), n);
+    drop(tm);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn second_writer_gets_a_clear_message() {
+    let dir = std::env::temp_dir().join(format!("prevod-tm-lock-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("m.sqlite");
+    let mut a = Tm::open(&path).unwrap();
+    a.upsert(&Entry {
+        src_lang: "en".into(),
+        tgt_lang: "de".into(),
+        source: "Held open by the app.".into(),
+        target: "Offen.".into(),
+        ..Entry::default()
+    })
+    .unwrap();
+    a.flush();
+    // Like `prevod tm import` while the app has the memory open.
+    let mut b = Tm::open(&path).unwrap();
+    let e = b.import_tmx(&b"<tmx><body></body></tmx>"[..]).unwrap_err();
+    assert!(e.0.contains("open in another Prevod process"), "{}", e.0);
+    drop(b);
+    drop(a);
+    let _ = fs::remove_dir_all(&dir);
+}
