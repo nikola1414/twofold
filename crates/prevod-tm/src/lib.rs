@@ -219,6 +219,17 @@ const QUERY_GRAMS: usize = 20;
 const QUERY_SHARE: usize = 30;
 /// Tantivy indexing memory per import.
 const WRITER_BYTES: usize = 256 << 20;
+/// A second writer on the same index (another Prevod process has the memory open) gets a
+/// message a translator can act on instead of tantivy's lock error.
+fn writer_error(e: tantivy::TantivyError) -> Error {
+    match e {
+        tantivy::TantivyError::LockFailure(..) => {
+            Error("this memory is open in another Prevod process, close it and retry".into())
+        }
+        e => Error(format!("search index: {e}")),
+    }
+}
+
 /// tantivy's minimum arena for one indexing thread; plenty for confirms.
 const SMALL_WRITER_BYTES: usize = 15_000_000;
 
@@ -424,7 +435,8 @@ impl Indexer {
     fn start(g: &Grams) -> Result<Indexer, Error> {
         let mut w = g
             .index
-            .writer_with_num_threads::<tantivy::TantivyDocument>(1, SMALL_WRITER_BYTES)?;
+            .writer_with_num_threads::<tantivy::TantivyDocument>(1, SMALL_WRITER_BYTES)
+            .map_err(writer_error)?;
         let reader = g.reader.clone();
         let (tx, rx) = std::sync::mpsc::channel::<IndexMsg>();
         let thread = std::thread::spawn(move || {
@@ -508,7 +520,8 @@ impl Tm {
         let mut w = self
             .grams
             .index
-            .writer::<tantivy::TantivyDocument>(WRITER_BYTES)?;
+            .writer::<tantivy::TantivyDocument>(WRITER_BYTES)
+            .map_err(writer_error)?;
         w.delete_all_documents()?;
         let mut st = self
             .conn
@@ -669,7 +682,8 @@ impl Tm {
             let w = self
                 .grams
                 .index
-                .writer::<tantivy::TantivyDocument>(WRITER_BYTES)?;
+                .writer::<tantivy::TantivyDocument>(WRITER_BYTES)
+                .map_err(writer_error)?;
             let mut index_failed = false;
             let n = read_tmx(r, |e| {
                 let norm = normalize(&e.source_runs()?);

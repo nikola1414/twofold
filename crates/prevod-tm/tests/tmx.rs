@@ -439,3 +439,28 @@ fn many_quick_upserts_stay_findable_and_unique() {
     drop(tm);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn second_writer_gets_a_clear_message() {
+    let dir = std::env::temp_dir().join(format!("prevod-tm-lock-{}", std::process::id()));
+    let _ = fs::remove_dir_all(&dir);
+    fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("m.sqlite");
+    let mut a = Tm::open(&path).unwrap();
+    a.upsert(&Entry {
+        src_lang: "en".into(),
+        tgt_lang: "de".into(),
+        source: "Held open by the app.".into(),
+        target: "Offen.".into(),
+        ..Entry::default()
+    })
+    .unwrap();
+    a.flush();
+    // Like `prevod tm import` while the app has the memory open.
+    let mut b = Tm::open(&path).unwrap();
+    let e = b.import_tmx(&b"<tmx><body></body></tmx>"[..]).unwrap_err();
+    assert!(e.0.contains("open in another Prevod process"), "{}", e.0);
+    drop(b);
+    drop(a);
+    let _ = fs::remove_dir_all(&dir);
+}
