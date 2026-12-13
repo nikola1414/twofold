@@ -4,17 +4,25 @@ A free, open-source translation workbench for freelance translators. Rust core, 
 
 Twofold opens the bilingual files agencies send (XLIFF 1.2, XLIFF 2.0/2.1, Trados SDLXLIFF/SDLPPX, memoQ MQXLIFF), shows source and target side by side with translation memory matches, glossary hits and QA checks, and patches only your changed translations back into the original file. An AI agent can pre-translate and check the work, but it can only write drafts: only you confirm a segment.
 
-> Status: pre-alpha, private repository, nothing released. The editor, CLI and MCP server work and are tested on synthetic files. **Returned files have not yet been verified by importing them into real Trados or memoQ, so do not use Twofold on client work yet.**
+> Status: v0.1, early release. The editor, CLI and MCP server work and are tested on synthetic files plus 19 public files made by real Trados, memoQ and Matecat (corpus/real/). **Returned files have not yet been verified by importing them into real Trados or memoQ, so do not use Twofold on client work yet.**
 
 ## Limitations (read this first)
 
-- **Reimport is not verified.** Byte-level and round-trip tests pass on synthetic files, but no file has been imported back into real Trados or memoQ by a tester. The promise "the file you return imports cleanly" is tested, not yet proven.
-- **Installers are unsigned.** Windows SmartScreen and macOS Gatekeeper warn on first run. No release has been published; the release workflow only builds a draft for the owner to publish.
-- **Not tried by real translators yet.** The beta with working translators on real paid jobs has not happened.
-- **AI output is unmeasured with a real model.** The agent quality check has only been run with a mock provider, so there is no quality figure for any real model yet. Drafts are always `draft`, never `confirmed`.
+- **Reimport is not verified.** Byte-level and round-trip tests pass on synthetic files and on public files made by real Trados and memoQ, but no file has been imported back into real Trados or memoQ yet. If you can test this, please open a "my file didn't reimport" issue either way. The promise "the file you return imports cleanly" is tested, not yet proven.
+- **Installers are unsigned.** Windows SmartScreen and macOS Gatekeeper warn on first run. See "Install" below for how to open them.
+- **Not tried by real translators yet.** Feedback from real jobs is very welcome.
+- **AI drafts need checking.** With a small local model (qwen2.5-coder 3B) 16.3% of 1021 drafted segments had zero tag or number QA errors; most failures were numbers left in source format (6000.5 instead of 6000,5 for Serbian), which QA flags. Every returned file stayed well-formed and reimport byte checks were clean (bench/agent-gate.md). Larger models should do better; not measured yet. Drafts are always `draft`, never `confirmed`.
 - **Bilingual files only.** No Word, InDesign or PowerPoint filters of its own; it works with files an agency has already prepared.
 - **Settings are a JSON file.** There is no settings screen: translation memory, glossary, provider and dictionary are named in a `twofold.json` next to the file you open (see below).
 - **No team features.** No shared server, project management or invoicing.
+
+## Install
+
+Download the installer for your system from the GitHub Releases page. The builds are not code-signed, so your system warns the first time:
+
+- **Windows:** SmartScreen says "Windows protected your PC". Click **More info**, then **Run anyway**.
+- **macOS:** Gatekeeper says the app "cannot be opened". Right-click (or Control-click) the app, choose **Open**, then **Open** again. On newer macOS: System Settings, Privacy & Security, **Open Anyway**.
+- **Linux:** make the AppImage executable (`chmod +x Twofold*.AppImage`) and run it.
 
 ## What works today
 

@@ -5,10 +5,10 @@ Work happens in one session (owner + Claude Code). Every change goes through a P
 
 ## Remaining before release
 
-- [ ] Real-file check: download openly licensed SDLXLIFF/MQXLIFF samples into corpus/real/ with credits, run the no-op round-trip test on them, fix what breaks.
-- [ ] Name: keep "Twofold" or pick another (see marketing/name-check.md).
-- [ ] Signing: ship v0.1 unsigned (SmartScreen/Gatekeeper warnings) unless the owner buys certificates.
-- [ ] Optional: run the agent gate with a local model (Ollama + qwen2.5): `cargo run --release -p twofold-bench --bin agent-gate -- --provider ollama:qwen2.5 --report bench/agent-gate.md`.
+- [x] Real-file check: 19 public SDLXLIFF/MQXLIFF files in corpus/real/ (credited); two edit bugs fixed (#49).
+- [x] Name: Twofold (repo nikola1414/twofold, crates twofold-*, #51).
+- [x] Signing: v0.1 ships unsigned; README "Install" explains the warnings.
+- [x] Agent gate run (bench/agent-gate.md); it found and fixed malformed-XML writes (#50). Command: with a local model (Ollama + qwen2.5): `cargo run --release -p twofold-bench --bin agent-gate -- --provider ollama:qwen2.5 --report bench/agent-gate.md`.
 - [ ] Release: owner runs `git tag v0.1.0 && git push origin v0.1.0`, then publishes the draft GitHub Release.
 
 ## After release
