@@ -2,3 +2,4 @@
 *.bak
 app/gen/
 app/target/
+brag-output/

@@ -4,6 +4,10 @@ A free, open-source translation workbench for freelance translators. Rust core, 
 
 Twofold opens the bilingual files agencies send (XLIFF 1.2, XLIFF 2.0/2.1, Trados SDLXLIFF/SDLPPX, memoQ MQXLIFF), shows source and target side by side with translation memory matches, glossary hits and QA checks, and patches only your changed translations back into the original file. An AI agent can pre-translate and check the work, but it can only write drafts: only you confirm a segment.
 
+![Twofold: open an SDLXLIFF, AI drafts, QA catches a number error, confirm, save](docs/demo.gif)
+
+<sub>Demo animation of the real editor layout with a fictional file.</sub>
+
 > Status: v0.1, early release. The editor, CLI and MCP server work and are tested on synthetic files plus 19 public files made by real Trados, memoQ and Matecat (corpus/real/). **Returned files have not yet been verified by importing them into real Trados or memoQ, so do not use Twofold on client work yet.**
 
 ## Limitations (read this first)
