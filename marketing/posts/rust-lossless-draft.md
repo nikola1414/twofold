@@ -16,37 +16,7 @@ So the rule is stricter: **opening and saving an unchanged file gives back the e
 2. Keep the original file bytes.
 3. On save, output original bytes up to the first edited span, then the new target, then original bytes up to the next span, and so on.
 
-Where a target lives in the original file:
-
-```rust
-enum TargetLoc {
-    /// `<target ...>inner</target>`, or `<target .../>` when `inner` is None.
-    Element { elem: Range<usize>, start_tag: Range<usize>, inner: Option<Range<usize>>, name: Vec<u8> },
-    /// No `<target>`: insert after `</source>` with the source's indentation.
-    Missing { at: usize, indent: Vec<u8> },
-    /// SDLXLIFF: the target `<mrk mtype="seg">` and its `<sdl:seg>` status element.
-    Sdl { mrk: Option<Mrk>, def: Option<Range<usize>> },
-}
-```
-
-The heart of `save`, once each edit is a `(span, new_bytes)` patch:
-
-```rust
-patches.sort_by_key(|p| p.0.start);
-let mut out = Vec::with_capacity(self.bytes.len());
-let mut pos = 0;
-for (span, bytes) in patches {
-    if span.start < pos {
-        return Err(Error("two edits for one segment".into()));
-    }
-    out.extend_from_slice(&self.bytes[pos..span.start]);
-    out.extend_from_slice(&bytes);
-    pos = span.end;
-}
-out.extend_from_slice(&self.bytes[pos..]);
-```
-
-With no edits the loop never runs and the output is the input. The no-op guarantee falls out of the structure instead of depending on a careful serializer.
+With no edits there is nothing to splice, so the output is the input. The no-op guarantee falls out of the structure instead of depending on a careful serializer.
 
 Details that mattered:
 
@@ -59,19 +29,7 @@ Details that mattered:
 
 **How it is tested**
 
-A synthetic corpus (XLIFF 1.2 and 2.x, SDLXLIFF, MQXLIFF, an SDLPPX package) covering nested tags, empty and missing targets, locked units, CJK, RTL, emoji, CRLF, BOM, entities, CDATA and a 2,500-unit file, plus 19 openly licensed files made by real Trados, memoQ and Matecat (credited in the repo). Every file is checked for:
-
-```rust
-#[test]
-fn noop_save_is_byte_identical() {
-    for (path, bytes) in corpus() {
-        let doc = Xliff12::parse(bytes.clone()).unwrap();
-        assert_eq!(doc.save(&[]).unwrap(), bytes, "{path:?}");
-    }
-}
-```
-
-and an edit test that changes segments one at a time with text that needs escaping, and asserts every patch stays inside that segment's spans and the re-parsed file returns exactly what was written. Malformed input must error, never panic; `proptest` round-trips random tagged text, and there are `cargo fuzz` targets for each parser.
+A synthetic corpus (XLIFF 1.2 and 2.x, SDLXLIFF, MQXLIFF, an SDLPPX package) covering nested tags, empty and missing targets, locked units, CJK, RTL, emoji, CRLF, BOM, entities, CDATA and a 2,500-unit file, plus 19 openly licensed files made by real Trados, memoQ and Matecat (credited in the repo). Every file must survive a no-op save byte for byte. An edit test then changes segments one at a time with text that needs escaping, and checks that each patch stays inside that segment's spans and that the re-parsed file returns exactly what was written. Malformed input must error, never panic; `proptest` round-trips random tagged text, and there are `cargo fuzz` targets for each parser.
 
 **The translation memory**
 
