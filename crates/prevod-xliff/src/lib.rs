@@ -252,6 +252,7 @@ fn text_of(rt: &RichText) -> bool {
 impl Xliff12 {
     pub fn parse(bytes: Vec<u8>) -> Result<Self, Error> {
         let mut segments = Vec::new();
+        let mut sdl_ids = std::collections::HashSet::new();
         let (mut src_lang, mut tgt_lang) = (None, None);
         let mut format = Format::Xliff12;
         let mut mq_prefix = None;
@@ -430,7 +431,15 @@ impl Xliff12 {
                         {
                             let u = unit.take().ok_or(Error("unbalanced trans-unit".into()))?;
                             if u.seg_source.is_some() {
-                                segments.extend(u.into_sdl_segments(&bytes)?);
+                                let tu = u.id.clone();
+                                for mut seg in u.into_sdl_segments(&bytes)? {
+                                    // mid is only unique per trans-unit; Trados keeps it file-wide,
+                                    // other tools restart it, so qualify a repeat with the unit id.
+                                    if !sdl_ids.insert(seg.id.clone()) {
+                                        seg.id = format!("{tu}:{}", seg.id);
+                                    }
+                                    segments.push(seg);
+                                }
                             } else {
                                 segments.push(u.into_segment(&bytes)?);
                             }
@@ -539,7 +548,7 @@ impl Xliff12 {
                     patches.push((*at..*at, [&indent[..], &open, &body, b"</target>"].concat()))
                 }
                 TargetLoc::Sdl { mrk, def } => {
-                    // ponytail: needs an existing target <mrk> and <sdl:seg>; Trados always writes both.
+                    // ponytail: needs an existing target <mrk>; Trados always writes it.
                     let Mrk {
                         elem,
                         start_tag,
@@ -548,13 +557,14 @@ impl Xliff12 {
                     } = mrk
                         .as_ref()
                         .ok_or(Error(format!("segment {} has no target mrk", seg.id)))?;
-                    let def = def
-                        .as_ref()
-                        .ok_or(Error(format!("segment {} has no sdl:seg", seg.id)))?;
                     let tag = self.bytes[start_tag.clone()].to_vec();
                     patches.push((elem.clone(), self.fill(elem, &tag, inner, &body, b"mrk")));
-                    let d = set_attr(&self.bytes[def.clone()], "conf", conf_value(ed.state));
-                    patches.push((def.clone(), d));
+                    // ponytail: no <sdl:seg> (non-Trados files) = text only, no status written;
+                    // insert one if a tool that needs it shows up.
+                    if let Some(def) = def {
+                        let d = set_attr(&self.bytes[def.clone()], "conf", conf_value(ed.state));
+                        patches.push((def.clone(), d));
+                    }
                 }
             }
         }

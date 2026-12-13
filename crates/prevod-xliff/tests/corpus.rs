@@ -4,12 +4,28 @@ use std::path::PathBuf;
 use prevod_core::{Run, State};
 use prevod_xliff::{Edit, Xliff12};
 
+/// Public samples from real tools (see corpus/real/CREDITS.md), nested by source.
+fn walk(dir: &std::path::Path, out: &mut Vec<PathBuf>) {
+    for e in fs::read_dir(dir).into_iter().flatten().flatten() {
+        let p = e.path();
+        if p.is_dir() {
+            walk(&p, out);
+        } else {
+            out.push(p);
+        }
+    }
+}
+
 fn corpus() -> Vec<(PathBuf, Vec<u8>)> {
     let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/synthetic");
-    let mut v: Vec<_> = ["xliff12", "sdlxliff", "xliff2", "mqxliff"]
+    let mut paths: Vec<_> = ["xliff12", "sdlxliff", "xliff2", "mqxliff"]
         .iter()
         .flat_map(|d| fs::read_dir(root.join(d)).unwrap())
         .map(|e| e.unwrap().path())
+        .collect();
+    walk(&root.join("../real"), &mut paths);
+    let mut v: Vec<_> = paths
+        .into_iter()
         .filter(|p| {
             p.extension()
                 .is_some_and(|e| e == "xlf" || e == "sdlxliff" || e == "mqxliff")
@@ -69,7 +85,12 @@ fn editing_each_segment_changes_only_its_spans() {
             for (old, new) in doc.segments.iter().zip(&re.segments) {
                 if old.id == seg.id {
                     assert_eq!(new.target.as_ref(), Some(&target), "{path:?} {}", seg.id);
-                    assert_eq!(new.state, State::Draft);
+                    // SDLXLIFF without <sdl:seg-defs> has nowhere to store a status.
+                    let no_defs = path.extension().is_some_and(|e| e == "sdlxliff")
+                        && !bytes.windows(9).any(|w| w == b"<sdl:seg ");
+                    if !no_defs {
+                        assert_eq!(new.state, State::Draft, "{path:?} {}", seg.id);
+                    }
                 } else {
                     assert_eq!(
                         (&old.target, old.state),
