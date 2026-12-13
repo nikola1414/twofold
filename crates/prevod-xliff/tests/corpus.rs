@@ -69,7 +69,10 @@ fn editing_each_segment_changes_only_its_spans() {
             // save() copies everything outside the patch ranges, so checking the
             // ranges proves no other byte can change.
             let spans = seg.target_spans();
-            for (range, _) in doc.patches(&edit).unwrap() {
+            for (range, _) in doc
+                .patches(&edit)
+                .unwrap_or_else(|e| panic!("{path:?}: {e:?} {:?}", seg.source))
+            {
                 assert!(
                     spans
                         .iter()
@@ -78,7 +81,9 @@ fn editing_each_segment_changes_only_its_spans() {
                     seg.id
                 );
             }
-            let out = doc.save(&edit).unwrap();
+            let out = doc
+                .save(&edit)
+                .unwrap_or_else(|e| panic!("{path:?}: {e:?}"));
             let re = Xliff12::parse(out)
                 .unwrap_or_else(|e| panic!("{path:?} {}: reparse failed: {e:?}", seg.id));
             assert_eq!(re.segments.len(), doc.segments.len());
@@ -456,4 +461,47 @@ fn carriage_return_in_new_text_survives() {
     );
     let re = Xliff12::parse(out).unwrap();
     assert_eq!(re.segments[0].target, Some(vec![Run::Text(text)]));
+}
+
+#[test]
+fn unbalanced_tags_are_refused_not_written() {
+    let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/synthetic/xliff12/02-nested-tags.xlf");
+    let doc = Xliff12::parse(fs::read(p).unwrap()).unwrap();
+    let seg = doc
+        .segments
+        .iter()
+        .find(|s| {
+            s.source.iter().any(|r| {
+                matches!(
+                    r,
+                    Run::Tag {
+                        kind: prevod_core::TagKind::Open,
+                        ..
+                    }
+                )
+            })
+        })
+        .unwrap();
+    // Keep only the first Open tag: what a model does when it drops the closing tag.
+    let open = seg
+        .source
+        .iter()
+        .find(|r| {
+            matches!(
+                r,
+                Run::Tag {
+                    kind: prevod_core::TagKind::Open,
+                    ..
+                }
+            )
+        })
+        .unwrap()
+        .clone();
+    let edit = [Edit {
+        id: seg.id.clone(),
+        target: vec![open, Run::Text("x".into())],
+        state: State::Draft,
+    }];
+    assert!(doc.save(&edit).is_err());
 }
