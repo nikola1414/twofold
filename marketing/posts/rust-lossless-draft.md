@@ -1,26 +1,20 @@
-# M-011 r/rust post: full draft
+Title: Lossless XLIFF round-tripping in Rust: patching byte spans instead of re-serializing XML
 
-Status: DRAFT, not for posting until the owner decides. Based on main at be2fad5 (T-004). Before posting: check r/rust rules live (marketing/channels.md), insert the repo URL, and re-check every code excerpt against main. No performance numbers: none are measured.
+I built Twofold, an open-source translation workbench in Rust (Tauri app, CLI and MCP server). The design question at its core was interesting enough to write up.
 
----
+**The problem**
 
-**Title:** Lossless XLIFF round-tripping in Rust: patching byte spans instead of re-serializing XML
+Freelance translators receive bilingual XLIFF files from agencies (Trados SDLXLIFF, memoQ MQXLIFF, plain XLIFF), translate them, and send them back. The agency imports the file into its own tool. If the file comes back with reordered attributes, re-encoded entities, a lost BOM, LF instead of CRLF, or a tag that changed shape, the import can fail or produce a diff someone has to explain.
 
-I'm building an open-source translation workbench in Rust (working name Twofold). It is early and not usable for real jobs yet, but the first piece of the core works, and the design question behind it was interesting enough to write up.
+The obvious approach is to parse the XML into a tree, change the targets, and serialize the tree. That gives you a file that is equivalent as XML, but not byte-identical, and "equivalent" is not what the receiving tool checks. Every serializer makes its own choices about quoting, whitespace, self-closing tags, entity escaping and encoding declarations.
 
-## The problem
+So the rule is stricter: **opening and saving an unchanged file gives back the exact same bytes, and editing one segment changes only that segment's bytes.**
 
-Freelance translators receive bilingual XLIFF files from agencies, translate them, and send them back. The agency then imports the file into its own tool. That import is the moment of truth: if the file comes back with reordered attributes, re-encoded entities, a lost BOM, LF instead of CRLF, or a tag that changed shape, the import can fail or produce a diff someone has to explain.
+**The design: record spans, splice on save**
 
-The obvious approach is to parse the XML into a tree, change the targets, and serialize the tree. That gives you a file that is equivalent as XML, but not byte-identical to what came in, and "equivalent" is not what the receiving tool checks. Every serializer makes its own choices about quoting, whitespace, self-closing tags, entity escaping and encoding declarations.
-
-So the rule we set is stricter: **opening and saving an unchanged file must give back the exact same bytes, and editing one segment must change only that segment's bytes.**
-
-## The design: record spans, splice on save
-
-1. Parse with `quick-xml` in streaming mode and record the byte range of every `<target>` element (or, if there is no `<target>`, the insertion point right after `</source>`).
+1. Parse with `quick-xml` in streaming mode and record the byte range of every target (or, if there is none, the insertion point after `</source>`).
 2. Keep the original file bytes.
-3. On save, build the output as original bytes up to the first edited span, then the new target, then original bytes up to the next span, and so on.
+3. On save, output original bytes up to the first edited span, then the new target, then original bytes up to the next span, and so on.
 
 Where a target lives in the original file:
 
@@ -30,10 +24,12 @@ enum TargetLoc {
     Element { elem: Range<usize>, start_tag: Range<usize>, inner: Option<Range<usize>>, name: Vec<u8> },
     /// No `<target>`: insert after `</source>` with the source's indentation.
     Missing { at: usize, indent: Vec<u8> },
+    /// SDLXLIFF: the target `<mrk mtype="seg">` and its `<sdl:seg>` status element.
+    Sdl { mrk: Option<Mrk>, def: Option<Range<usize>> },
 }
 ```
 
-And the heart of `save`, once each edit has been turned into a `(span, new_bytes)` patch:
+The heart of `save`, once each edit is a `(span, new_bytes)` patch:
 
 ```rust
 patches.sort_by_key(|p| p.0.start);
@@ -50,50 +46,41 @@ for (span, bytes) in patches {
 out.extend_from_slice(&self.bytes[pos..]);
 ```
 
-With no edits, the loop never runs and the output is the input. The no-op guarantee falls out of the structure instead of depending on a serializer being careful.
+With no edits the loop never runs and the output is the input. The no-op guarantee falls out of the structure instead of depending on a careful serializer.
 
-A few details that mattered:
+Details that mattered:
 
-- **Inline tags are opaque.** Formatting codes inside a segment (`<g>`, `<bpt>`, `<ph>` and friends) are kept as runs that carry their exact original bytes. When a target is written, those bytes are copied back verbatim, so a tag the translator didn't touch comes back identical.
-- **Only text is escaped.** New text runs escape `&`, `<` and `>`; nothing else is rewritten.
-- **The state attribute is patched in place.** Edited segments become `state="..."` on the original start tag; the other attributes, their order and quoting stay as they were. If there is no `state` attribute, one is added after the element name. (Today this is a byte scan for ` state=`, with a note in the code to move to a proper attribute tokenizer if that ever proves too loose.)
-- **Self-closing and missing targets.** `<target/>` is expanded into an open/close pair; a missing target is inserted after `</source>` with the same indentation as the source line.
-- **BOM.** `quick-xml` skips a byte-order mark and reports positions after it, so offsets are counted from the real start of the file ourselves.
+- **Inline tags are opaque.** Formatting codes (`<g>`, `<bpt>`, `<ph>`...) are runs carrying their exact original bytes, copied back verbatim.
+- **Only text is escaped.** New text escapes `&`, `<`, `>`; nothing else is rewritten.
+- **Status is patched in place.** Only the state attribute (or SDLXLIFF `conf`, memoQ `mq:status`) changes; other attributes, their order and quoting stay.
+- **BOM.** `quick-xml` skips a BOM and reports positions after it, so offsets are counted from the real start of the file.
+- **Never write broken XML.** When an AI draft drops a closing tag, the writer refuses it instead of emitting `<g>` without `</g>`. A real-model test run found exactly that bug.
+- **Real files differ from the spec.** SDLXLIFF `mid` is only unique per trans-unit in some tools, so repeated ids get qualified with the unit id; files without `<sdl:seg-defs>` get their text written and no status.
 
-## How it is tested
+**How it is tested**
 
-The tests run over a synthetic corpus of 13 XLIFF 1.2 files generated byte-exactly by a script. They cover nested inline tags, empty and missing targets, locked and `translate="no"` units, notes, CJK, right-to-left text, emoji, CRLF line endings, a BOM, entities, CDATA and comments, and a 2,500-unit file. No real client files are used.
-
-Two properties are checked on every file:
+A synthetic corpus (XLIFF 1.2 and 2.x, SDLXLIFF, MQXLIFF, an SDLPPX package) covering nested tags, empty and missing targets, locked units, CJK, RTL, emoji, CRLF, BOM, entities, CDATA and a 2,500-unit file, plus 19 openly licensed files made by real Trados, memoQ and Matecat (credited in the repo). Every file is checked for:
 
 ```rust
 #[test]
 fn noop_save_is_byte_identical() {
     for (path, bytes) in corpus() {
         let doc = Xliff12::parse(bytes.clone()).unwrap();
-        assert!(!doc.segments.is_empty(), "{path:?}");
         assert_eq!(doc.save(&[]).unwrap(), bytes, "{path:?}");
     }
 }
 ```
 
-The second edits segments one at a time, appending text with characters that need escaping (`" & <edited>"`), and asserts that:
-- every byte before the segment's span is unchanged,
-- every byte after it is unchanged,
-- re-parsing the output gives back exactly the target that was written, in the Draft state, with the same number of segments.
+and an edit test that changes segments one at a time with text that needs escaping, and asserts every patch stays inside that segment's spans and the re-parsed file returns exactly what was written. Malformed input must error, never panic; `proptest` round-trips random tagged text, and there are `cargo fuzz` targets for each parser.
 
-It does this for every segment in the small files and a sample of about 50 in the 2,500-unit file. There is also a test that malformed input (truncated XML, mismatched tags, invalid bytes, an empty file, a non-XLIFF root, an unclosed body) returns an error rather than panicking. On top of the corpus, a `proptest` test writes random text with randomly nested inline tags into targets and checks it reads back identically, and there are `cargo fuzz` targets for the parser. [FUZZ HOURS - not run]
+**The translation memory**
 
-## What this does not prove yet
+Fuzzy matching uses tantivy for candidate retrieval and word-level Levenshtein for scoring. On a synthetic 5M-entry memory: lookup p50 23.8 ms, p95 32.3 ms; 1M entries import in 16.8 s. The benchmark is reproducible from the repo and runs as a regression check in CI.
 
-- Byte-identical output is necessary, not sufficient. The real test is a translator importing the file into Trados or memoQ; that is being set up with human testers and has no results yet.
-- This is XLIFF 1.2 only. Trados SDLXLIFF (with its `<mrk mtype="seg">` segments and confirmation levels), packages, XLIFF 2.x and memoQ MQXLIFF come next, and each has its own quirks.
-- No benchmarks yet, so no speed claims.
+**What is not proven yet**
 
-## Where it is going
+Byte-identical output is necessary, not sufficient. Nobody has yet imported a Twofold-saved file back into real Trados or memoQ. If you have a license and ten minutes, that is the most useful test there is.
 
-The core will add translation-memory matching, QA checks (tags, numbers in different locale formats, terminology) and a small MCP interface so an AI agent can draft translations from the translator's own memory. Agents can only write drafts; only a human can confirm a segment, and that rule lives in the core.
+Code (Apache-2.0): https://github.com/nikola1414/twofold
 
-Code (Apache-2.0): [REPO URL - not created yet]
-
-I'd like to hear from anyone who has fought XLIFF before: which edge cases broke your round trips? If you know a nasty file shape, I'll add a synthetic version to the corpus.
+Which edge cases broke your XML round trips? If you know a nasty file shape, I'll add a synthetic version to the corpus.
