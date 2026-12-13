@@ -1087,150 +1087,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "prevod-app"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "prevod-mt",
- "prevod-pkg",
- "prevod-project",
- "prevod-qa",
- "prevod-term",
- "prevod-tm",
- "prevod-xliff",
- "serde",
- "serde_json",
- "spellbook",
-]
-
-[[package]]
-name = "prevod-bench"
-version = "0.1.0"
-dependencies = [
- "log",
- "prevod-app",
- "prevod-core",
- "prevod-mt",
- "prevod-pkg",
- "prevod-qa",
- "prevod-tm",
- "prevod-xliff",
-]
-
-[[package]]
-name = "prevod-cli"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "prevod-mcp",
- "prevod-mt",
- "prevod-pkg",
- "prevod-project",
- "prevod-qa",
- "prevod-term",
- "prevod-tm",
- "prevod-xliff",
- "serde_json",
- "spellbook",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "prevod-core"
-version = "0.1.0"
-
-[[package]]
-name = "prevod-mcp"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "prevod-pkg",
- "prevod-project",
- "prevod-qa",
- "prevod-term",
- "prevod-tm",
- "prevod-xliff",
- "rmcp",
- "serde",
- "serde_json",
- "tokio",
-]
-
-[[package]]
-name = "prevod-mt"
-version = "0.1.0"
-dependencies = [
- "keyring",
- "prevod-core",
- "prevod-qa",
- "prevod-term",
- "prevod-tm",
- "prevod-xliff",
- "serde_json",
- "ureq",
-]
-
-[[package]]
-name = "prevod-pkg"
-version = "0.1.0"
-dependencies = [
- "crc32fast",
- "flate2",
- "proptest",
- "zip",
-]
-
-[[package]]
-name = "prevod-project"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "prevod-pkg",
- "prevod-xliff",
-]
-
-[[package]]
-name = "prevod-qa"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "prevod-term",
- "spellbook",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "prevod-term"
-version = "0.1.0"
-dependencies = [
- "quick-xml",
- "rust-stemmers",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "prevod-tm"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "prevod-xliff",
- "proptest",
- "quick-xml",
- "rusqlite",
- "tantivy",
- "unicode-segmentation",
-]
-
-[[package]]
-name = "prevod-xliff"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "proptest",
- "quick-xml",
-]
-
-[[package]]
 name = "proc-macro-crate"
 version = "3.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2104,6 +1960,150 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
+]
+
+[[package]]
+name = "twofold-app"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "spellbook",
+ "twofold-core",
+ "twofold-mt",
+ "twofold-pkg",
+ "twofold-project",
+ "twofold-qa",
+ "twofold-term",
+ "twofold-tm",
+ "twofold-xliff",
+]
+
+[[package]]
+name = "twofold-bench"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "twofold-app",
+ "twofold-core",
+ "twofold-mt",
+ "twofold-pkg",
+ "twofold-qa",
+ "twofold-tm",
+ "twofold-xliff",
+]
+
+[[package]]
+name = "twofold-cli"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "spellbook",
+ "twofold-core",
+ "twofold-mcp",
+ "twofold-mt",
+ "twofold-pkg",
+ "twofold-project",
+ "twofold-qa",
+ "twofold-term",
+ "twofold-tm",
+ "twofold-xliff",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "twofold-core"
+version = "0.1.0"
+
+[[package]]
+name = "twofold-mcp"
+version = "0.1.0"
+dependencies = [
+ "rmcp",
+ "serde",
+ "serde_json",
+ "tokio",
+ "twofold-core",
+ "twofold-pkg",
+ "twofold-project",
+ "twofold-qa",
+ "twofold-term",
+ "twofold-tm",
+ "twofold-xliff",
+]
+
+[[package]]
+name = "twofold-mt"
+version = "0.1.0"
+dependencies = [
+ "keyring",
+ "serde_json",
+ "twofold-core",
+ "twofold-qa",
+ "twofold-term",
+ "twofold-tm",
+ "twofold-xliff",
+ "ureq",
+]
+
+[[package]]
+name = "twofold-pkg"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "proptest",
+ "zip",
+]
+
+[[package]]
+name = "twofold-project"
+version = "0.1.0"
+dependencies = [
+ "twofold-core",
+ "twofold-pkg",
+ "twofold-xliff",
+]
+
+[[package]]
+name = "twofold-qa"
+version = "0.1.0"
+dependencies = [
+ "spellbook",
+ "twofold-core",
+ "twofold-term",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "twofold-term"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "rust-stemmers",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "twofold-tm"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "quick-xml",
+ "rusqlite",
+ "tantivy",
+ "twofold-core",
+ "twofold-xliff",
+ "unicode-segmentation",
+]
+
+[[package]]
+name = "twofold-xliff"
+version = "0.1.0"
+dependencies = [
+ "proptest",
+ "quick-xml",
+ "twofold-core",
 ]
 
 [[package]]

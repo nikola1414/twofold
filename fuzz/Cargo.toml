@@ -1,5 +1,5 @@
 [package]
-name = "prevod-fuzz"
+name = "twofold-fuzz"
 version = "0.0.0"
 publish = false
 edition = "2024"
@@ -10,9 +10,9 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-prevod-core = { path = "../crates/prevod-core" }
-prevod-xliff = { path = "../crates/prevod-xliff" }
-prevod-pkg = { path = "../crates/prevod-pkg" }
+twofold-core = { path = "../crates/twofold-core" }
+twofold-xliff = { path = "../crates/twofold-xliff" }
+twofold-pkg = { path = "../crates/twofold-pkg" }
 
 # Kept out of the main workspace: fuzzing needs nightly and cargo-fuzz.
 [workspace]

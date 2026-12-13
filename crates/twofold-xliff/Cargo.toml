@@ -1,0 +1,12 @@
+[package]
+name = "twofold-xliff"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+twofold-core = { path = "../twofold-core" }
+quick-xml = "0.42"
+
+[dev-dependencies]
+proptest = "1.12.0"

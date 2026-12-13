@@ -1,13 +1,13 @@
 # TM benchmark results
 
-Run: `cargo run --release -p prevod-bench -- <entries> [queries]` (default 100000, 1000).
+Run: `cargo run --release -p twofold-bench -- <entries> [queries]` (default 100000, 1000).
 
 The binary generates a synthetic en-US -> de-DE TMX with a fixed seed: a 20,000-word
 vocabulary per language with a skewed (Zipf-like) word pick, sentences of 3 to 32 words
 (most 10 to 18), one in five with a number. It then times the import into a fresh SQLite
 file and times 1,000 lookups. Half of the queries come from the memory (one in four exact,
 three in four with one word changed), half are new sentences. A lookup is what
-`prevod tm lookup` does: trigram candidates (top 50) plus scoring each one. 20 warm-up
+`twofold tm lookup` does: trigram candidates (top 50) plus scoring each one. 20 warm-up
 lookups run first. Files go to the system temp dir and are deleted afterwards.
 
 Columns: entries, TMX size, generation time, import time, lookup p50, lookup p95,
@@ -64,11 +64,11 @@ lookups 7.8 ms.
 
 ## Confirm latency (T-041)
 
-Run: `cargo run --release -p prevod-bench -- <entries> 200 --confirm`. After the import, a
-200-segment XLIFF next to the memory is opened in `prevod_app::Session` and every segment
+Run: `cargo run --release -p twofold-bench -- <entries> 200 --confirm`. After the import, a
+200-segment XLIFF next to the memory is opened in `twofold_app::Session` and every segment
 is confirmed through `set_target(.., confirm = true)`, the Ctrl+Enter path including the
 memory write (T-038). Half the sources are sentences from the memory, half new; all get a
-new context, so each confirm inserts. `PREVOD_BENCH_GAP_MS` (default 300) is the pause
+new context, so each confirm inserts. `TWOFOLD_BENCH_GAP_MS` (default 300) is the pause
 between confirms, standing in for typing; 0 is back to back. Afterwards the memory is
 reopened and each confirmed source must be found at 100% or more.
 

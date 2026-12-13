@@ -1,0 +1,17 @@
+[package]
+name = "twofold-mt"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde_json = "1"
+# native-tls: the default rustls build needs aws-lc-rs (cmake + nasm on Windows).
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+twofold-core = { path = "../twofold-core" }
+twofold-xliff = { path = "../twofold-xliff" }
+twofold-qa = { path = "../twofold-qa" }
+twofold-tm = { path = "../twofold-tm" }
+twofold-term = { path = "../twofold-term" }
+# Architecture 8: API keys in the OS keychain. Native stores only: no D-Bus libs needed.
+keyring = { version = "3", features = ["apple-native", "windows-native", "linux-native"] }

@@ -1,13 +1,13 @@
 name: My file didn't reimport
-description: A file saved by Prevod did not import cleanly into Trados, memoQ or another tool. This is our highest-priority bug type.
+description: A file saved by Twofold did not import cleanly into Trados, memoQ or another tool. This is our highest-priority bug type.
 labels: [reimport, priority]
 body:
   - type: markdown
     attributes:
-      value: Your original file should still be in the backup folder Prevod made before saving. Never attach client or confidential files.
+      value: Your original file should still be in the backup folder Twofold made before saving. Never attach client or confidential files.
   - type: input
     id: version
-    attributes: { label: Prevod version }
+    attributes: { label: Twofold version }
     validations: { required: true }
   - type: input
     id: format
@@ -23,7 +23,7 @@ body:
     validations: { required: true }
   - type: textarea
     id: edits
-    attributes: { label: "What did you do in Prevod before saving? (segments edited, AI drafts, confirmations)" }
+    attributes: { label: "What did you do in Twofold before saving? (segments edited, AI drafts, confirmations)" }
   - type: checkboxes
     id: sample
     attributes:

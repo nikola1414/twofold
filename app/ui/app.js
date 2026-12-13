@@ -165,7 +165,7 @@ async function open(path) {
     showProjects(false);
     // Privacy line in the title bar (architecture 8).
     invoke("privacy").then((p) =>
-      window.__TAURI__.window.getCurrentWindow().setTitle("Prevod - " + path.split(/[\\/]/).pop() + " - " + p)
+      window.__TAURI__.window.getCurrentWindow().setTitle("Twofold - " + path.split(/[\\/]/).pop() + " - " + p)
     ).catch((e) => status(String(e)));
     status(path + ": " + rows.length + " segments");
     showDrafts();

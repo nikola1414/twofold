@@ -1,9 +1,9 @@
-//! Prevod desktop editor (T-031, T-033, T-034, T-035, T-036). Every command calls prevod_app::Session.
+//! Twofold desktop editor (T-031, T-033, T-034, T-035, T-036). Every command calls twofold_app::Session.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::sync::Mutex;
 
-use prevod_app::{AgentEstimate, Panels, Recent, Row, Session};
+use twofold_app::{AgentEstimate, Panels, Recent, Row, Session};
 use tauri::Emitter;
 
 #[derive(Default)]
@@ -97,19 +97,19 @@ fn reject(ids: Vec<String>, st: tauri::State<Open>) -> Result<Vec<Row>, String> 
 
 /// Best effort: a recent list that cannot be written must not block open or save.
 fn remember(s: &Session) {
-    if let Ok(f) = prevod_app::recent_file() {
-        let _ = prevod_app::recent_add(&f, s.recent());
+    if let Ok(f) = twofold_app::recent_file() {
+        let _ = twofold_app::recent_add(&f, s.recent());
     }
 }
 
 #[tauri::command]
 fn recent_list() -> Result<Vec<Recent>, String> {
-    prevod_app::recent_list(&prevod_app::recent_file()?)
+    twofold_app::recent_list(&twofold_app::recent_file()?)
 }
 
 #[tauri::command]
 fn recent_remove(path: String) -> Result<Vec<Recent>, String> {
-    prevod_app::recent_remove(&prevod_app::recent_file()?, std::path::Path::new(&path))
+    twofold_app::recent_remove(&twofold_app::recent_file()?, std::path::Path::new(&path))
 }
 
 #[tauri::command]
@@ -143,5 +143,5 @@ fn main() {
             start_path
         ])
         .run(tauri::generate_context!())
-        .expect("prevod desktop failed to start");
+        .expect("twofold desktop failed to start");
 }

@@ -26,4 +26,4 @@ jobs:
       - run: cargo test --all
       # Performance gate (architecture 7.6): fails on a >50% regression against bench/baseline.txt.
       - if: matrix.os == 'ubuntu-latest'
-        run: cargo run --release -p prevod-bench --bin prevod-bench -- 20000 1000 --check bench/baseline.txt
+        run: cargo run --release -p twofold-bench --bin twofold-bench -- 20000 1000 --check bench/baseline.txt

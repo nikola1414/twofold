@@ -12,7 +12,7 @@ Status: OUTLINE ONLY. Finish after T-004 is merged; then replace placeholders wi
 - Stream with `quick-xml`, record the byte span of every `<target>` (later: SDLXLIFF `<mrk mtype="seg">` and state attributes).
 - Keep the original bytes; on save, splice: `original[..s1.start] + new1 + original[s1.end..s2.start] + ...`.
 - Inline tags kept as opaque runs carrying their original bytes, so tags you did not touch come back identical.
-- Code excerpt: span recording and the splice function. [CODE - from prevod-xliff after T-004]
+- Code excerpt: span recording and the splice function. [CODE - from twofold-xliff after T-004]
 
 ## 3. The invariants and how they are tested
 - No-op save is byte-identical: CI over every corpus file.

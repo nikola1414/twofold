@@ -1,4 +1,4 @@
-# Prevod - Architecture
+# Twofold - Architecture
 
 <!-- Split from translation-tool-plan.md (sections 4, 5, 7, 8). -->
 
@@ -7,18 +7,18 @@
 ### 4.1 Crate layout (a Cargo workspace)
 
 ```
-prevod/
+twofold/
 ├── crates/
-│   ├── prevod-core     # data model, commands, transactions, undo log, provenance
-│   ├── prevod-xliff    # XLIFF 1.2 / 2.x, SDLXLIFF, MQXLIFF: lossless read/patch
-│   ├── prevod-pkg      # package unzip/rezip (SDLPPX → SDLRPX, memoQ handoff files)
-│   ├── prevod-tm       # TMX import/export, SQLite storage, fuzzy index + scorer
-│   ├── prevod-term     # TBX / CSV glossary, stemming-aware term lookup
-│   ├── prevod-qa       # QA checks (tags, numbers, terms, punctuation, length…)
-│   ├── prevod-mt       # provider trait: DeepL, OpenAI-compatible, Ollama (local)
-│   ├── prevod-cli      # `prevod` binary
-│   ├── prevod-mcp      # MCP server (stdio + local HTTP)
-│   └── prevod-app      # Tauri desktop app (editor UI)
+│   ├── twofold-core     # data model, commands, transactions, undo log, provenance
+│   ├── twofold-xliff    # XLIFF 1.2 / 2.x, SDLXLIFF, MQXLIFF: lossless read/patch
+│   ├── twofold-pkg      # package unzip/rezip (SDLPPX → SDLRPX, memoQ handoff files)
+│   ├── twofold-tm       # TMX import/export, SQLite storage, fuzzy index + scorer
+│   ├── twofold-term     # TBX / CSV glossary, stemming-aware term lookup
+│   ├── twofold-qa       # QA checks (tags, numbers, terms, punctuation, length…)
+│   ├── twofold-mt       # provider trait: DeepL, OpenAI-compatible, Ollama (local)
+│   ├── twofold-cli      # `twofold` binary
+│   ├── twofold-mcp      # MCP server (stdio + local HTTP)
+│   └── twofold-app      # Tauri desktop app (editor UI)
 ├── corpus/             # golden test files (see §7), git-lfs, NOT customer data
 ├── bench/              # reproducible benchmarks vs OmegaT
 ├── docs/  SKILL.md  llms.txt
@@ -99,17 +99,17 @@ Keyboard first: confirm and go to next (Ctrl+Enter), insert match N (Ctrl+N), co
 | `undo(tx_id)` | Rolls back an agent transaction |
 | `export(dest)` | Writes the return package. **Refuses** while blocking QA issues exist, unless `force` is set |
 
-**Resources:** `prevod://project/summary` and `prevod://styleguide` (the user's notes). Ship a GBNF grammar for the inline-tag syntax so models can be forced to produce valid tags.
+**Resources:** `twofold://project/summary` and `twofold://styleguide` (the user's notes). Ship a GBNF grammar for the inline-tag syntax so models can be forced to produce valid tags.
 
 ### 5.2 CLI (also what agents with a shell will use)
 ```
-prevod inspect job.sdlppx            # what's inside, states, word counts
-prevod qa job.sdlxliff --json        # QA report
-prevod tm import big.tmx --name client-x
-prevod tm lookup "Press the button" --tm client-x
-prevod pretranslate job.sdlppx --tm client-x --term glossary.tbx --provider ollama:qwen
-prevod export job.sdlppx --out job.sdlrpx
-prevod mcp                           # start MCP server on stdio
+twofold inspect job.sdlppx            # what's inside, states, word counts
+twofold qa job.sdlxliff --json        # QA report
+twofold tm import big.tmx --name client-x
+twofold tm lookup "Press the button" --tm client-x
+twofold pretranslate job.sdlppx --tm client-x --term glossary.tbx --provider ollama:qwen
+twofold export job.sdlppx --out job.sdlrpx
+twofold mcp                           # start MCP server on stdio
 ```
 
 ### 5.3 Docs written for agents
@@ -121,7 +121,7 @@ prevod mcp                           # start MCP server on stdio
 1. **Golden corpus** (`corpus/`): real-world files plus synthetic hard cases (nested tags, empty segments, locked segments, comments, bidirectional text, CJK, emoji, 10k-segment files). Every bug report adds a file.
 2. **Round-trip invariants** in CI on Windows, macOS and Linux: an unchanged file comes back byte-identical, and an edited file changes only its own spans.
 3. **Property tests** (`proptest`): random segment text with random tags → write → read gives the same thing back; tag balance is always kept.
-4. **Fuzzing** (`cargo fuzz`) on every parser. Agency files can be malformed, and Prevod must never crash or corrupt them.
+4. **Fuzzing** (`cargo fuzz`) on every parser. Agency files can be malformed, and Twofold must never crash or corrupt them.
 5. **Reimport checks by humans** before every release: testers run a checklist in Trados and memoQ.
 6. **Benchmarks** in CI with fail-on-regression thresholds.
 7. **Backups:** before any write, keep a timestamped copy of the original file. Never delete it automatically. The user can always restore the original.

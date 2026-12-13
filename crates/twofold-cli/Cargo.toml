@@ -1,0 +1,25 @@
+[package]
+name = "twofold-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "twofold"
+path = "src/main.rs"
+
+[dependencies]
+twofold-core = { path = "../twofold-core" }
+twofold-xliff = { path = "../twofold-xliff" }
+twofold-qa = { path = "../twofold-qa" }
+twofold-tm = { path = "../twofold-tm" }
+twofold-term = { path = "../twofold-term" }
+twofold-mcp = { path = "../twofold-mcp" }
+twofold-mt = { path = "../twofold-mt" }
+twofold-pkg = { path = "../twofold-pkg" }
+unicode-segmentation = "1"
+spellbook = "0.4"
+twofold-project = { path = "../twofold-project" }
+
+[dev-dependencies]
+serde_json = "1"

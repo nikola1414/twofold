@@ -1,10 +1,10 @@
-# Prevod - Promotion
+# Twofold - Promotion
 
-<!-- Owner decision 2026-12-08: Prevod is a free, open-source GitHub project, not a marketed product. -->
+<!-- Owner decision 2026-12-08: Twofold is a free, open-source GitHub project, not a marketed product. -->
 
 ## Stance (owner decision, do not change)
 
-- Prevod is a **free, open-source project on GitHub**. It is not launched or marketed as an app.
+- Twofold is a **free, open-source project on GitHub**. It is not launched or marketed as an app.
 - **No** waitlist, landing page, Product Hunt, LinkedIn/Facebook campaigns, newsletters, paid ads, or "launch" hype.
 - The goals are **GitHub stars, contributors, and credibility on GitHub, Reddit and Hacker News**.
 - The repo is the product page. Downloads are GitHub Releases.
@@ -13,7 +13,7 @@
 
 - [ ] A README whose first screen shows a **GIF of the agent pre-translating, then QA turning green, then export**, plus a one-line install
 - [ ] An honest **Limitations** section near the top; test counts, corpus size and reimport results
-- [ ] A **benchmarks** section with a reproducible script (Prevod vs OmegaT)
+- [ ] A **benchmarks** section with a reproducible script (Twofold vs OmegaT)
 - [ ] Short guides in `docs/` ("From Trados", "From memoQ", "From OmegaT", privacy FAQ). No separate docs site needed.
 - [ ] GitHub Releases with binaries for the three operating systems (unsigned is acceptable for an open-source project; say so in the README)
 - [ ] GitHub Discussions, issue templates (bug, format request, "my file didn't reimport"), CONTRIBUTING.md, a license
@@ -25,7 +25,7 @@
 | Channel | What to post | Notes |
 |---|---|---|
 | **r/rust** | Technical write-up: "Lossless XLIFF round-tripping and a 5M-segment fuzzy matcher in Rust" | The engineering story, not a product pitch. Also the weekly "What's everyone working on" thread. |
-| **Show HN** | "Show HN: Prevod - an open-source, agent-native translation tool in Rust" | Weekday 8-10am US Eastern. Link the repo. Stay in the comments. One try. |
+| **Show HN** | "Show HN: Twofold - an open-source, agent-native translation tool in Rust" | Weekday 8-10am US Eastern. Link the repo. Stay in the comments. One try. |
 | **This Week in Rust** | PR adding the write-up | Free, high reach |
 | **r/LocalLLaMA** | Fully local AI translation with Ollama and your own translation memory | Lead with local and privacy |
 | **r/mcp, r/ClaudeAI** | Demo of an agent driving it over MCP | Show the workflow |

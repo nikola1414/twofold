@@ -48,7 +48,7 @@ writes decimals with a comma: the echoed `3000.5` is correctly reported as
 Not run yet: no Ollama on the build machine. To run it:
 
     ollama pull qwen2.5
-    cargo run --release -p prevod-bench --bin agent-gate -- --provider ollama:qwen2.5 --report bench/agent-gate.md
+    cargo run --release -p twofold-bench --bin agent-gate -- --provider ollama:qwen2.5 --report bench/agent-gate.md
 
 An unreachable provider prints `skipped: ...` and exits 0. The Phase 3 gate number is the
 real-model "zero tag or number QA errors" share.

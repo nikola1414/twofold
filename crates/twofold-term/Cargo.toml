@@ -1,0 +1,10 @@
+[package]
+name = "twofold-term"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+quick-xml = "0.42"
+rust-stemmers = "1"
+unicode-segmentation = "1"
