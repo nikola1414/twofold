@@ -1,4 +1,4 @@
-# Prevod - Plan
+# Twofold - Plan
 
 <!-- Split from translation-tool-plan.md. Remaining work is in TASKS.md. -->
 
@@ -38,5 +38,5 @@ See TASKS.md "Remaining".
 
 ## 11. Kill or pivot criteria
 
-- **3 months after launch:** fewer than 50 weekly active users -> keep it as a portfolio project or a library (`prevod-xliff` and `prevod-tm` are valuable as crates alone).
+- **3 months after launch:** fewer than 50 weekly active users -> keep it as a portfolio project or a library (`twofold-xliff` and `twofold-tm` are valuable as crates alone).
 - **Reimport reports:** if users report SDLXLIFF reimport failures that cannot be fixed, drop Trados and focus on XLIFF 2.x and memoQ.

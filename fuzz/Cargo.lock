@@ -191,37 +191,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "prevod-core"
-version = "0.1.0"
-
-[[package]]
-name = "prevod-fuzz"
-version = "0.0.0"
-dependencies = [
- "libfuzzer-sys",
- "prevod-core",
- "prevod-pkg",
- "prevod-xliff",
-]
-
-[[package]]
-name = "prevod-pkg"
-version = "0.1.0"
-dependencies = [
- "crc32fast",
- "flate2",
- "zip",
-]
-
-[[package]]
-name = "prevod-xliff"
-version = "0.1.0"
-dependencies = [
- "prevod-core",
- "quick-xml",
-]
-
-[[package]]
 name = "proc-macro2"
 version = "1.0.107"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -292,6 +261,37 @@ dependencies = [
  "proc-macro2",
  "quote",
  "unicode-ident",
+]
+
+[[package]]
+name = "twofold-core"
+version = "0.1.0"
+
+[[package]]
+name = "twofold-fuzz"
+version = "0.0.0"
+dependencies = [
+ "libfuzzer-sys",
+ "twofold-core",
+ "twofold-pkg",
+ "twofold-xliff",
+]
+
+[[package]]
+name = "twofold-pkg"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "flate2",
+ "zip",
+]
+
+[[package]]
+name = "twofold-xliff"
+version = "0.1.0"
+dependencies = [
+ "quick-xml",
+ "twofold-core",
 ]
 
 [[package]]

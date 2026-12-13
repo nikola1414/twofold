@@ -18,4 +18,4 @@
 
 Tip: if a memoQ file has a double extension such as `.xlf.mqxliff`, keep the name exactly as the agency sent it.
 
-memoQ is a trademark of its owner. Prevod is not affiliated with memoQ.
+memoQ is a trademark of its owner. Twofold is not affiliated with memoQ.

@@ -1,6 +1,6 @@
 # 10 good first issue ideas (from architecture 4.6)
 
-Each is one pure function `check(segment, ctx) -> Vec<Issue>` plus unit tests. Open these only after prevod-qa exists (T-006).
+Each is one pure function `check(segment, ctx) -> Vec<Issue>` plus unit tests. Open these only after twofold-qa exists (T-006).
 
 1. **Untranslated segment**: target empty or missing while source has text. Warning.
 2. **Target same as source**: identical text after trimming; skip numbers-only and tag-only segments. Warning.

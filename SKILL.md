@@ -1,17 +1,17 @@
 ---
-name: prevod
-description: Translate bilingual files (XLIFF 1.2/2.x, SDLXLIFF, MQXLIFF) and Trados SDLPPX packages with Prevod over MCP. Agents write drafts only; the human translator confirms.
+name: twofold
+description: Translate bilingual files (XLIFF 1.2/2.x, SDLXLIFF, MQXLIFF) and Trados SDLPPX packages with Twofold over MCP. Agents write drafts only; the human translator confirms.
 ---
 
-# Prevod for agents
+# Twofold for agents
 
-Prevod is a local translation workbench. Over MCP (`prevod mcp`) an agent can open a
+Twofold is a local translation workbench. Over MCP (`twofold mcp`) an agent can open a
 bilingual file or a Trados package, read segments, look up translation memory and glossary, write draft
 translations, run QA and export the file. An agent can never confirm a segment: every
-agent write is stored as `draft`, and the human translator confirms in Prevod.
+agent write is stored as `draft`, and the human translator confirms in Twofold.
 
-Start the server: `prevod mcp [--tm <name>] [--term <glossary.tbx|.csv>] [--styleguide <notes.md>]`.
-`--tm` names a memory created with `prevod tm import <file.tmx> --name <name>`.
+Start the server: `twofold mcp [--tm <name>] [--term <glossary.tbx|.csv>] [--styleguide <notes.md>]`.
+`--tm` names a memory created with `twofold tm import <file.tmx> --name <name>`.
 
 ## Workflow
 
@@ -19,7 +19,7 @@ Start the server: `prevod mcp [--tm <name>] [--term <glossary.tbx|.csv>] [--styl
    package (`.sdlppx`). Read the summary: files, languages and segment counts by state.
    In a package, segment ids are `<file number>:<id>`, for example `2:5` is segment 5 of
    the second file in the summary's `files` list.
-2. Read the resource `prevod://styleguide` (the translator's notes) if it is not empty.
+2. Read the resource `twofold://styleguide` (the translator's notes) if it is not empty.
 3. `segments_query` with `{"filter": {"state": "new"}}` to find untranslated segments.
    Page with `offset` and `limit` (default 50).
 4. For each segment, `tm_lookup` with its `segment_id`. Use a 100 or 101 match as is.
@@ -51,7 +51,7 @@ The server has exactly these 7 tools:
 - `undo`: roll back an agent transaction by `tx_id`.
 - `export`: write the file (or the SDLRPX for a package) to `dest`; refuses on blockers unless `force`.
 
-Resources: `prevod://project/summary` and `prevod://styleguide`.
+Resources: `twofold://project/summary` and `twofold://styleguide`.
 
 ## Inline tags
 
@@ -62,7 +62,7 @@ Formatting and placeholders appear as tags with the ids of the source segment:
 
 Keep every source tag in the target, each exactly once, with pairs properly nested. Tags
 may move with the word order. A missing, extra or badly nested tag is a QA blocker.
-`crates/prevod-mcp/tags.gbnf` is a GBNF grammar for this syntax, for models that support
+`crates/twofold-mcp/tags.gbnf` is a GBNF grammar for this syntax, for models that support
 constrained output. Text in braces that is not one of the source's tags stays literal text.
 
 ## QA codes

@@ -1,12 +1,12 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Prevod",
+  "productName": "Twofold",
   "version": "0.0.0",
-  "identifier": "dev.prevod.desktop",
+  "identifier": "dev.twofold.desktop",
   "build": { "frontendDist": "ui" },
   "app": {
     "withGlobalTauri": true,
-    "windows": [{ "title": "Prevod", "width": 1200, "height": 800, "dragDropEnabled": true }],
+    "windows": [{ "title": "Twofold", "width": 1200, "height": 800, "dragDropEnabled": true }],
     "security": { "csp": "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'" }
   },
   "bundle": {

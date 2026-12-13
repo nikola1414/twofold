@@ -4,11 +4,11 @@ Researched 2026-12-06 with web search. Nothing was submitted. Verify every deadl
 
 ## Summary
 
-| Fund | Fits Prevod? | Serbia-based individual eligible? | Next deadline | Amount |
+| Fund | Fits Twofold? | Serbia-based individual eligible? | Next deadline | Amount |
 |---|---|---|---|---|
 | NLnet NGI Zero Commons Fund / Core | Would have, but it is closed | Was eligible | None: final Commons call closed 2026-06-01; Core ends Dec 2026, no more calls | - |
 | NLnet successor calls (Restack, CodeSupply) | Unclear, read each call's scope | Likely (EU + Horizon Europe associated countries, Serbia is associated) | Last one closed 2026-11-03; next probably early January 2027 (inference, unconfirmed) | about 5,000-50,000 EUR |
-| Sovereign Tech Fund (Germany) | Weak now: funds existing, widely used open infrastructure. Revisit if `prevod-xliff` becomes a dependency others use | Yes, says "worldwide" | Check site | Varies |
+| Sovereign Tech Fund (Germany) | Weak now: funds existing, widely used open infrastructure. Revisit if `twofold-xliff` becomes a dependency others use | Yes, says "worldwide" | Check site | Varies |
 | Prototype Fund (Germany) | Good topic fit | Probably no: reports say applicants must pay taxes in Germany | Yearly, autumn | Varies |
 | Prototype Fund (Switzerland) | Good topic fit | No: needs a Swiss work permit | Yearly | Up to CHF 50,000 |
 
@@ -21,10 +21,10 @@ Recommendation: target the next NLnet call (expected January 2027, confirm). By 
 
 ## Application outline (NLnet style), drafted from docs/idea.md and docs/architecture.md
 
-**Project name:** [NAME - owner decision pending, working name Prevod]
+**Project name:** [NAME - owner decision pending, working name Twofold]
 
 **Abstract (about 1,200 characters):**
-Prevod is an open-source, local-first translation workbench with a Rust core for professional translators. Freelancers receive bilingual files (XLIFF, Trados SDLXLIFF, memoQ MQXLIFF) from agencies and must return them so they import cleanly into the agency's tool. Existing open tools are Java (OmegaT) or Python; the market leader is proprietary and its full desktop app runs only on Windows. Prevod patches translated text into the original file bytes instead of regenerating the file, so everything else stays byte-identical. It adds fast fuzzy translation-memory matching, terminology and QA checks, and a small MCP interface so an AI agent can draft translations from the translator's own memory. Agents can only write drafts; a human confirms every segment. Data stays on the user's machine unless they opt in to a named provider. The parsing and patching libraries are published as reusable crates.
+Twofold is an open-source, local-first translation workbench with a Rust core for professional translators. Freelancers receive bilingual files (XLIFF, Trados SDLXLIFF, memoQ MQXLIFF) from agencies and must return them so they import cleanly into the agency's tool. Existing open tools are Java (OmegaT) or Python; the market leader is proprietary and its full desktop app runs only on Windows. Twofold patches translated text into the original file bytes instead of regenerating the file, so everything else stays byte-identical. It adds fast fuzzy translation-memory matching, terminology and QA checks, and a small MCP interface so an AI agent can draft translations from the translator's own memory. Agents can only write drafts; a human confirms every segment. Data stays on the user's machine unless they opt in to a named provider. The parsing and patching libraries are published as reusable crates.
 
 **Relevant prior work:** [OWNER BACKGROUND - to fill]. Repository: [REPO URL - not created yet].
 

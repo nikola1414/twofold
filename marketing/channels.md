@@ -1,6 +1,6 @@
 # M-004 Community map
 
-Researched 2026-12-06 with web search only (no logins, nothing posted). Several subreddit rule pages could not be read directly; those rows say "verify live" and the owner must read the sidebar/rules page before posting. Thread links are places to help with plain answers, not to mention Prevod.
+Researched 2026-12-06 with web search only (no logins, nothing posted). Several subreddit rule pages could not be read directly; those rows say "verify live" and the owner must read the sidebar/rules page before posting. Thread links are places to help with plain answers, not to mention Twofold.
 
 Legend: Rules = self-promotion policy. Time = suggested posting window. Help threads = existing questions we can answer honestly.
 

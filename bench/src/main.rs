@@ -1,7 +1,7 @@
 //! TM benchmark (architecture 4.4): synthetic TMX, import time, lookup p50/p95.
 //!
-//! `cargo run --release -p prevod-bench -- <entries> [queries] [--check <baseline>]`
-//! `cargo run --release -p prevod-bench -- <entries> [confirms] --confirm`: confirm latency
+//! `cargo run --release -p twofold-bench -- <entries> [queries] [--check <baseline>]`
+//! `cargo run --release -p twofold-bench -- <entries> [confirms] --confirm`: confirm latency
 //! (Ctrl+Enter in the app, writing to the memory) instead of lookups.
 //! Everything is generated from a fixed seed, so a run is reproducible on one machine.
 //! `--check` is the CI regression gate: see `bench/baseline.txt`.
@@ -9,8 +9,8 @@
 use std::io::{BufReader, BufWriter, Write};
 use std::time::Instant;
 
-use prevod_core::{RichText, Run};
-use prevod_tm::{CANDIDATES, Tm};
+use twofold_core::{RichText, Run};
+use twofold_tm::{CANDIDATES, Tm};
 
 /// xorshift64*: tiny, fixed-seed, no dependency.
 struct Rng(u64);
@@ -144,17 +144,17 @@ fn confirms(
     )
     .unwrap();
     std::fs::write(
-        dir.join("prevod.json"),
+        dir.join("twofold.json"),
         format!(
             "{{\"tm\": {:?}}}",
             db.file_name().unwrap().to_str().unwrap()
         ),
     )
     .unwrap();
-    let mut s = prevod_app::Session::open(&file).unwrap();
+    let mut s = twofold_app::Session::open(&file).unwrap();
     let mut ms = Vec::new();
     // Think time between confirms (0 = back to back).
-    let gap: u64 = std::env::var("PREVOD_BENCH_GAP_MS")
+    let gap: u64 = std::env::var("TWOFOLD_BENCH_GAP_MS")
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(300);
@@ -175,7 +175,7 @@ fn confirms(
             tm.candidates(&q, "en-US", "de-DE", CANDIDATES)
                 .unwrap()
                 .iter()
-                .any(|c| prevod_tm::score(&q, &c.entry.source_runs().unwrap(), false).score >= 100)
+                .any(|c| twofold_tm::score(&q, &c.entry.source_runs().unwrap(), false).score >= 100)
         })
         .count();
     ms.sort_by(f64::total_cmp);
@@ -192,7 +192,7 @@ fn confirms(
 }
 
 fn run(n: usize, queries: usize, confirm: bool) -> Measured {
-    let dir = std::env::temp_dir().join(format!("prevod-bench-{n}"));
+    let dir = std::env::temp_dir().join(format!("twofold-bench-{n}"));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let tmx = dir.join("tm.tmx");
@@ -205,7 +205,7 @@ fn run(n: usize, queries: usize, confirm: bool) -> Measured {
     let t = Instant::now();
     {
         let mut f = BufWriter::new(std::fs::File::create(&tmx).unwrap());
-        writeln!(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tmx version=\"1.4\">\n <header srclang=\"en-US\" datatype=\"plaintext\" segtype=\"sentence\" adminlang=\"en-US\" o-tmf=\"bench\" creationtool=\"prevod-bench\" creationtoolversion=\"1\"/>\n <body>").unwrap();
+        writeln!(f, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<tmx version=\"1.4\">\n <header srclang=\"en-US\" datatype=\"plaintext\" segtype=\"sentence\" adminlang=\"en-US\" o-tmf=\"bench\" creationtool=\"twofold-bench\" creationtoolversion=\"1\"/>\n <body>").unwrap();
         let every = (n / queries).max(1);
         for i in 0..n {
             let s = sentence(&mut rng, &src_words);
@@ -251,7 +251,7 @@ fn run(n: usize, queries: usize, confirm: bool) -> Measured {
             vec![Run::Text(q)]
         })
         .collect();
-    // Warm-up, then the timed run: candidates plus scoring, like `prevod tm lookup`.
+    // Warm-up, then the timed run: candidates plus scoring, like `twofold tm lookup`.
     for q in qs.iter().take(20) {
         tm.candidates(q, "en-US", "de-DE", CANDIDATES).unwrap();
     }
@@ -265,10 +265,10 @@ fn run(n: usize, queries: usize, confirm: bool) -> Measured {
         cand_ms.push(t.elapsed().as_secs_f64() * 1000.0);
         for c in cands {
             let src = c.entry.source_runs().unwrap();
-            best = best.max(prevod_tm::score(q, &src, false).score);
+            best = best.max(twofold_tm::score(q, &src, false).score);
         }
         ms.push(t.elapsed().as_secs_f64() * 1000.0);
-        hits += usize::from(best >= prevod_tm::MIN_SCORE);
+        hits += usize::from(best >= twofold_tm::MIN_SCORE);
     }
     ms.sort_by(f64::total_cmp);
     cand_ms.sort_by(f64::total_cmp);

@@ -1,5 +1,5 @@
 [package]
-name = "prevod-bench"
+name = "twofold-bench"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,16 +7,16 @@ publish = false
 
 [dependencies]
 log = "0.4"
-prevod-core = { path = "../crates/prevod-core" }
-prevod-tm = { path = "../crates/prevod-tm" }
-prevod-mt = { path = "../crates/prevod-mt" }
-prevod-xliff = { path = "../crates/prevod-xliff" }
-prevod-qa = { path = "../crates/prevod-qa" }
-prevod-pkg = { path = "../crates/prevod-pkg" }
-prevod-app = { path = "../crates/prevod-app" }
+twofold-core = { path = "../crates/twofold-core" }
+twofold-tm = { path = "../crates/twofold-tm" }
+twofold-mt = { path = "../crates/twofold-mt" }
+twofold-xliff = { path = "../crates/twofold-xliff" }
+twofold-qa = { path = "../crates/twofold-qa" }
+twofold-pkg = { path = "../crates/twofold-pkg" }
+twofold-app = { path = "../crates/twofold-app" }
 
 [[bin]]
-name = "prevod-bench"
+name = "twofold-bench"
 path = "src/main.rs"
 
 [[bin]]

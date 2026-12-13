@@ -7,7 +7,7 @@ body:
       value: Thanks for reporting. Never attach client or confidential files.
   - type: input
     id: version
-    attributes: { label: Version, placeholder: "output of prevod --version" }
+    attributes: { label: Version, placeholder: "output of twofold --version" }
     validations: { required: true }
   - type: dropdown
     id: os

@@ -2,7 +2,7 @@
 //! ~2,000-word job, then report the share of agent drafts with zero tag or number QA
 //! errors and whether every returned file passes the reimport byte checks.
 //!
-//! `cargo run --release -p prevod-bench --bin agent-gate -- [--provider mock|ollama:<model>|openai:<model>] [--endpoint <url>] [--report <file.md>]`
+//! `cargo run --release -p twofold-bench --bin agent-gate -- [--provider mock|ollama:<model>|openai:<model>] [--endpoint <url>] [--report <file.md>]`
 //!
 //! The default `mock` provider echoes the source with a marker: it proves the harness,
 //! not translation quality. A real provider that cannot be reached skips the run.
@@ -10,8 +10,8 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-use prevod_mt::{Error, Provider};
-use prevod_xliff::Xliff12;
+use twofold_mt::{Error, Provider};
+use twofold_xliff::Xliff12;
 
 /// Echoes the SOURCE line of the prompt with a `[mt]` marker; tags and numbers kept.
 struct Mock;
@@ -99,7 +99,7 @@ fn reimport_ok(orig: &Xliff12, out: &[u8], written: &[String]) -> Result<(), Str
     }
     for (a, b) in orig.segments.iter().zip(&back.segments) {
         if written.contains(&a.id) {
-            if b.state != prevod_core::State::Draft {
+            if b.state != twofold_core::State::Draft {
                 return Err(format!("segment {} is {:?}, not Draft", a.id, b.state));
             }
         } else if a.target != b.target || a.state != b.state {
@@ -134,11 +134,11 @@ fn reimport_ok(orig: &Xliff12, out: &[u8], written: &[String]) -> Result<(), Str
 
 fn run_doc(name: &str, bytes: Vec<u8>, p: &dyn Provider) -> Result<(Row, Option<Vec<u8>>), Error> {
     let doc = Xliff12::parse(bytes).map_err(|e| Error(format!("{name}: {}", e.0)))?;
-    let cx = prevod_mt::job::Context::default();
-    let out = prevod_mt::job::pretranslate(&doc, &cx, p, false, |_, _| {})?;
+    let cx = twofold_mt::job::Context::default();
+    let out = twofold_mt::job::pretranslate(&doc, &cx, p, false, |_, _| {})?;
     let bytes = out.output.unwrap_or_default();
     let back = Xliff12::parse(bytes.clone()).ok();
-    let ctx = prevod_qa::Ctx {
+    let ctx = twofold_qa::Ctx {
         src_lang: doc.src_lang.clone().unwrap_or_default(),
         tgt_lang: doc.tgt_lang.clone().unwrap_or_default(),
         ..Default::default()
@@ -149,7 +149,7 @@ fn run_doc(name: &str, bytes: Vec<u8>, p: &dyn Provider) -> Result<(Row, Option<
             .filter(|s| out.written.contains(&s.id))
             .filter(|s| {
                 let t = s.target.clone().unwrap_or_default();
-                !prevod_qa::check(&s.source, &t, &ctx)
+                !twofold_qa::check(&s.source, &t, &ctx)
                     .iter()
                     .any(|i| i.code.starts_with("tag-") || i.code.starts_with("number-"))
             })
@@ -184,7 +184,7 @@ fn gate(root: &Path, p: &dyn Provider) -> Result<Vec<Row>, Error> {
     // The SDLPPX: every .sdlxliff pretranslated, the SDLRPX rebuilt; unchanged entries
     // must stay byte-identical.
     let src = root.join("corpus/synthetic/pkg/sample.sdlppx");
-    let mut pkg = prevod_pkg::Package::open(&src).map_err(|e| Error(e.to_string()))?;
+    let mut pkg = twofold_pkg::Package::open(&src).map_err(|e| Error(e.to_string()))?;
     let mut changed = HashMap::new();
     let mut row = Row {
         file: "pkg/sample.sdlppx -> .sdlrpx".into(),
@@ -205,10 +205,10 @@ fn gate(root: &Path, p: &dyn Provider) -> Result<Vec<Row>, Error> {
         }
     }
     let rpx =
-        prevod_pkg::rebuild(&std::fs::read(&src)?, &changed).map_err(|e| Error(e.to_string()))?;
+        twofold_pkg::rebuild(&std::fs::read(&src)?, &changed).map_err(|e| Error(e.to_string()))?;
     let tmp = std::env::temp_dir().join(format!("agent-gate-{}.sdlrpx", std::process::id()));
     std::fs::write(&tmp, rpx)?;
-    let mut back = prevod_pkg::Package::open(&tmp).map_err(|e| Error(e.to_string()))?;
+    let mut back = twofold_pkg::Package::open(&tmp).map_err(|e| Error(e.to_string()))?;
     for name in pkg.names() {
         if changed.contains_key(&name) {
             continue;
@@ -258,7 +258,7 @@ fn main() {
     let provider: Box<dyn Provider> = if spec == "mock" {
         Box::new(Mock)
     } else {
-        match prevod_mt::from_spec(&spec, flag("--endpoint").as_deref()) {
+        match twofold_mt::from_spec(&spec, flag("--endpoint").as_deref()) {
             Ok(p) => p,
             Err(e) => {
                 eprintln!("agent-gate: {}", e.0);
@@ -324,7 +324,7 @@ mod tests {
         let words: usize = doc
             .segments
             .iter()
-            .map(|s| prevod_qa::text(&s.source).split_whitespace().count())
+            .map(|s| twofold_qa::text(&s.source).split_whitespace().count())
             .sum();
         assert!((2000..2200).contains(&words), "{words}");
     }

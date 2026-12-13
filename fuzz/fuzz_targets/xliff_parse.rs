@@ -3,8 +3,8 @@
 #![no_main]
 
 use libfuzzer_sys::fuzz_target;
-use prevod_core::{Run, State};
-use prevod_xliff::{Edit, Xliff12};
+use twofold_core::{Run, State};
+use twofold_xliff::{Edit, Xliff12};
 
 fuzz_target!(|data: &[u8]| {
     if let Ok(doc) = Xliff12::parse(data.to_vec()) {

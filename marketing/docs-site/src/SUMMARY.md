@@ -12,7 +12,7 @@
 - [From memoQ](from-memoq.md)
 - [From OmegaT](from-omegat.md)
 
-# Working with Prevod
+# Working with Twofold
 - [Files and packages](files.md)
 - [Translation memory (TMX)](tm.md)
 - [Glossaries (TBX, CSV)](glossary.md)
@@ -20,7 +20,7 @@
 - [Returning files and backups](export.md)
 
 # AI and agents
-- [How AI works in Prevod](ai.md)
+- [How AI works in Twofold](ai.md)
 - [Providers: local (Ollama), DeepL, OpenAI-compatible](providers.md)
 - [MCP server and the 7 tools](mcp.md)
 - [CLI reference](cli.md)

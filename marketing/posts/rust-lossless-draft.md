@@ -6,7 +6,7 @@ Status: DRAFT, not for posting until the owner decides. Based on main at be2fad5
 
 **Title:** Lossless XLIFF round-tripping in Rust: patching byte spans instead of re-serializing XML
 
-I'm building an open-source translation workbench in Rust (working name Prevod). It is early and not usable for real jobs yet, but the first piece of the core works, and the design question behind it was interesting enough to write up.
+I'm building an open-source translation workbench in Rust (working name Twofold). It is early and not usable for real jobs yet, but the first piece of the core works, and the design question behind it was interesting enough to write up.
 
 ## The problem
 

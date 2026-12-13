@@ -23,7 +23,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"             --draft --prerelease --title "Prevod $GITHUB_REF_NAME"             --notes "Unsigned build. Windows SmartScreen and macOS Gatekeeper will warn on first run."
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY"             --draft --prerelease --title "Twofold $GITHUB_REF_NAME"             --notes "Unsigned build. Windows SmartScreen and macOS Gatekeeper will warn on first run."
 
   build:
     needs: create-release
@@ -66,16 +66,16 @@ jobs:
           npx --yes @tauri-apps/cli@2 build --bundles ${{ matrix.bundles }} --config "$cfg"
 
       - name: Build the CLI
-        run: cargo build --release -p prevod-cli
+        run: cargo build --release -p twofold-cli
 
       - name: Collect files
         run: |
           mkdir dist
           cp -v app/target/release/bundle/*/*.{exe,msi,dmg,AppImage} dist/ 2>/dev/null || true
           if [ "$RUNNER_OS" = Windows ]; then
-            7z a "dist/prevod-cli-${{ matrix.name }}.zip" ./target/release/prevod.exe
+            7z a "dist/twofold-cli-${{ matrix.name }}.zip" ./target/release/twofold.exe
           else
-            tar -czf "dist/prevod-cli-${{ matrix.name }}.tar.gz" -C target/release prevod
+            tar -czf "dist/twofold-cli-${{ matrix.name }}.tar.gz" -C target/release twofold
           fi
           ls -l dist
 

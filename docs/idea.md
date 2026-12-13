@@ -1,16 +1,16 @@
 <!-- Split from translation-tool-plan.md. -->
 
-# Prevod — Agent-Native Translation Workbench in Rust
+# Twofold — Agent-Native Translation Workbench in Rust
 
 **Plan v1 · December 2026**
 
-> **Working name.** "Prevod" means "translation" in Serbian. Before you commit to it, check the name on GitHub, crates.io, npm, the domain, and the EU trademark database (EUIPO). Never put "Trados" or "memoQ" in the product name.
+> **Working name.** "Twofold" means "translation" in Serbian. Before you commit to it, check the name on GitHub, crates.io, npm, the domain, and the EU trademark database (EUIPO). Never put "Trados" or "memoQ" in the product name.
 
 ---
 
 ## 0. The pitch in one paragraph
 
-Prevod is a fast, local-first, cross-platform translation workbench (a "CAT tool") with a Rust core. It opens the bilingual files translators get from agencies (XLIFF, Trados SDLXLIFF, memoQ MQXLIFF) and runs fuzzy translation-memory matching in milliseconds. It checks the work (tags, numbers, terminology). An AI agent can drive the whole thing through a small MCP interface: it pre-translates from *your* translation memory and glossary, then runs QA. The translator reviews and confirms each segment, and the file goes back to the agency and imports cleanly into Trados or memoQ.
+Twofold is a fast, local-first, cross-platform translation workbench (a "CAT tool") with a Rust core. It opens the bilingual files translators get from agencies (XLIFF, Trados SDLXLIFF, memoQ MQXLIFF) and runs fuzzy translation-memory matching in milliseconds. It checks the work (tags, numbers, terminology). An AI agent can drive the whole thing through a small MCP interface: it pre-translates from *your* translation memory and glossary, then runs QA. The translator reviews and confirms each segment, and the file goes back to the agency and imports cleanly into Trados or memoQ.
 
 **The one promise you must never break:** *the file you return imports cleanly into the agency's tool.* Everything in this plan protects that promise.
 
@@ -37,7 +37,7 @@ A **freelance translator** who:
 - already uses AI (DeepL, ChatGPT) but copies and pastes it in clumsily.
 
 ### Why bilingual files are the entry point
-Agencies have already turned the DOCX, IDML or HTML into XLIFF. If Prevod handles **bilingual files only** in version 1, you skip the hardest and slowest part of a translation tool: document format filters. You add those later.
+Agencies have already turned the DOCX, IDML or HTML into XLIFF. If Twofold handles **bilingual files only** in version 1, you skip the hardest and slowest part of a translation tool: document format filters. You add those later.
 
 ### Not in scope for version 1 (write these on the wall)
 - No document filters (DOCX, IDML, PPTX) of your own. Version 2 can use the Okapi Framework as a sidecar program.
@@ -50,7 +50,7 @@ Agencies have already turned the DOCX, IDML or HTML into XLIFF. If Prevod handle
 ## 3. Product principles (the agent-native spec)
 
 1. **The headless core comes first.** The GUI, CLI and MCP server are three clients of one command layer, with the same undo history.
-2. **Patch the file, don't regenerate it.** Prevod never re-serializes a whole agency file. It splices changed `<target>` content back into the original bytes, and everything else stays byte-identical.
+2. **Patch the file, don't regenerate it.** Twofold never re-serializes a whole agency file. It splices changed `<target>` content back into the original bytes, and everything else stays byte-identical.
 3. **Agents draft, humans confirm.** An agent can only write segments in the `draft` state. Only a human action sets `confirmed`. This rule is in the core, not just the UI.
 4. **Provenance on every segment:** who wrote it (human, agent, a match from your memory, machine translation), which model, which prompt hash, and when.
 5. **Local-first and private.** No telemetry by default. Text leaves the machine only after the user opts a project in to a named provider.
