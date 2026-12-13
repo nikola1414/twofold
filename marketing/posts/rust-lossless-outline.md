@@ -17,15 +17,15 @@ Status: OUTLINE ONLY. Finish after T-004 is merged; then replace placeholders wi
 ## 3. The invariants and how they are tested
 - No-op save is byte-identical: CI over every corpus file.
 - Editing one segment changes only that span plus the state attribute (structured XML diff).
-- Corpus: [CORPUS SIZE AND FORMATS - from PM], covering nested tags, empty/missing targets, CJK, RTL, emoji, CRLF vs LF, BOM, entities/CDATA/comments, a [SEGMENT COUNT]-unit file.
-- proptest on random tagged text and fuzz targets so parsers never panic (T-011). [STATUS - from PM]
+- Corpus: [CORPUS SIZE AND FORMATS], covering nested tags, empty/missing targets, CJK, RTL, emoji, CRLF vs LF, BOM, entities/CDATA/comments, a [SEGMENT COUNT]-unit file.
+- proptest on random tagged text and fuzz targets so parsers never panic (T-011). [STATUS]
 
 ## 4. What was hard (fill from the coder's notes)
 - Candidates: missing `<target>` (where to insert), BOM and CRLF handling, entities vs CDATA, attribute state updates without touching neighbours, empty self-closing `<target/>`. [CONFIRM WITH CODER]
 
 ## 5. Numbers (only measured)
 - Parse + no-op save time on the large file: [BENCHMARK - not measured yet]
-- Test count: [TEST COUNT - from PM]
+- Test count: [TEST COUNT]
 
 ## 6. What's next and asks
 - SDLXLIFF, packages, XLIFF 2.x, MQXLIFF; then TM matching.

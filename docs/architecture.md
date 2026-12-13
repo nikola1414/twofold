@@ -1,6 +1,6 @@
 # Prevod - Architecture
 
-<!-- Split from translation-tool-plan.md (sections 4, 5, 7, 8). Owner: PM; coder proposes changes via PM. -->
+<!-- Split from translation-tool-plan.md (sections 4, 5, 7, 8). -->
 
 ## 4. Architecture
 
@@ -21,7 +21,7 @@ prevod/
 │   └── prevod-app      # Tauri desktop app (editor UI)
 ├── corpus/             # golden test files (see §7), git-lfs, NOT customer data
 ├── bench/              # reproducible benchmarks vs OmegaT
-├── docs/  SKILL.md  llms.txt  AGENTS.md
+├── docs/  SKILL.md  llms.txt
 ```
 
 ### 4.2 Data model (simplified)
@@ -113,7 +113,7 @@ prevod mcp                           # start MCP server on stdio
 ```
 
 ### 5.3 Docs written for agents
-`SKILL.md` (the workflow: open → query → lookup → write drafts → QA → hand back to the human), `llms.txt`, and `AGENTS.md` for contributors' agents.
+`SKILL.md` (the workflow: open → query → lookup → write drafts → QA → hand back to the human) and `llms.txt`.
 
 
 ## 7. Testing strategy (how to make it foolproof)

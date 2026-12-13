@@ -82,7 +82,7 @@ The second edits segments one at a time, appending text with characters that nee
 - every byte after it is unchanged,
 - re-parsing the output gives back exactly the target that was written, in the Draft state, with the same number of segments.
 
-It does this for every segment in the small files and a sample of about 50 in the 2,500-unit file. There is also a test that malformed input (truncated XML, mismatched tags, invalid bytes, an empty file, a non-XLIFF root, an unclosed body) returns an error rather than panicking. On top of the corpus, a `proptest` test writes random text with randomly nested inline tags into targets and checks it reads back identically, and there are `cargo fuzz` targets for the parser. [FUZZ HOURS - not run / from PM]
+It does this for every segment in the small files and a sample of about 50 in the 2,500-unit file. There is also a test that malformed input (truncated XML, mismatched tags, invalid bytes, an empty file, a non-XLIFF root, an unclosed body) returns an error rather than panicking. On top of the corpus, a `proptest` test writes random text with randomly nested inline tags into targets and checks it reads back identically, and there are `cargo fuzz` targets for the parser. [FUZZ HOURS - not run]
 
 ## What this does not prove yet
 

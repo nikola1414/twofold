@@ -12,7 +12,7 @@ Researched 2026-12-06 with web search. Nothing was submitted. Verify every deadl
 | Prototype Fund (Germany) | Good topic fit | Probably no: reports say applicants must pay taxes in Germany | Yearly, autumn | Varies |
 | Prototype Fund (Switzerland) | Good topic fit | No: needs a Swiss work permit | Yearly | Up to CHF 50,000 |
 
-Recommendation: target the next NLnet call (expected January 2027, confirm). By then the lossless XLIFF core should be public, which makes the proposal stronger. Owner action is in NEEDS-HUMAN.md.
+Recommendation: target the next NLnet call (expected January 2027, confirm). By then the lossless XLIFF core should be public, which makes the proposal stronger. Owner action: see TASKS.md "After release".
 
 ## Eligibility notes
 - Serbia is fully associated to Horizon Europe (agreement signed December 2021), so Serbian applicants are treated like EU ones in Horizon-funded calls. Source: https://research-and-innovation.ec.europa.eu/strategy/strategy-2020-2024/europe-world/international-cooperation/association-horizon-europe/serbia_en
