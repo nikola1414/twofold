@@ -1,4 +1,4 @@
-<!-- Split from translation-tool-plan.md. Owner: PM. -->
+<!-- Split from translation-tool-plan.md. -->
 
 # Prevod — Agent-Native Translation Workbench in Rust
 

@@ -34,7 +34,7 @@ Legend: Rules = self-promotion policy. Time = suggested posting window. Help thr
 
 ### r/ClaudeAI, r/mcp
 - Rules: not found, verify live.
-- Related projects to know (and not to misrepresent): xliff-mcp-server (https://glama.ai/mcp/servers/langlink-localization/xliff-mcp-server), mcp-server-sdlxliff (https://pypi.org/project/mcp-server-sdlxliff/), Smartling MCP (https://help.smartling.com/hc/en-us/articles/38948520627227). Our positioning must not claim "first MCP for XLIFF". Flagged to PM.
+- Related projects to know (and not to misrepresent): xliff-mcp-server (https://glama.ai/mcp/servers/langlink-localization/xliff-mcp-server), mcp-server-sdlxliff (https://pypi.org/project/mcp-server-sdlxliff/), Smartling MCP (https://help.smartling.com/hc/en-us/articles/38948520627227). Our positioning must not claim "first MCP for XLIFF".
 - Help threads: none found.
 
 ### MCP registries (Official MCP Registry, Glama, mcpservers.org, Smithery, PulseMCP)

@@ -102,6 +102,6 @@ failed; after, 0 of 15.
 
 ## Not done yet
 
-- OmegaT comparison on the same workloads (needs the owner, see NEEDS-HUMAN.md).
+- OmegaT comparison on the same workloads (not run; optional).
 - The corpus is synthetic. Real TMs have more repeated phrasing; rerun when a public
   real-world TMX (e.g. DGT-TM) is approved for the bench.

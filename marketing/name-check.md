@@ -12,7 +12,7 @@ Checked 2026-12-06 by the marketing manager. Registry checks were direct API loo
 | GitHub repos named "prevod" | No conflict | About 10 small student repos (Czech/Serbian "prevod" = conversion/translation), none over 10 stars, none a CAT tool. |
 | prevod.com | Registered | Resolves (207.207.210.107). Not available at normal price. |
 | prevod.app, prevod.dev | Unclear | DNS gave no address record; that suggests unregistered but is not proof. Owner must confirm at a registrar. |
-| EUIPO / TMview | Not checked | Web search found no "PREVOD" mark, but the TMview database cannot be queried by our tools. Owner action, see NEEDS-HUMAN.md. |
+| EUIPO / TMview | Not checked | Web search found no "PREVOD" mark, but the TMview database cannot be queried by our tools. Owner action (optional). |
 | Existing products | Minor | "Dr Prevod" (SourceForge, Croatian-Serbian word-list converter, GPL): https://sourceforge.net/projects/prevodjenje . Different market. |
 
 ## Risks
