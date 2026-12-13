@@ -496,6 +496,12 @@ impl Xliff12 {
             if seg.locked {
                 return Err(Error(format!("segment {} is locked", ed.id)));
             }
+            if !well_formed(&ed.target) {
+                return Err(Error(format!(
+                    "segment {}: inline tags are not properly opened and closed",
+                    ed.id
+                )));
+            }
             let body = serialize(&ed.target);
             // XLIFF 2 keeps the state on <segment>, MQXLIFF on <trans-unit mq:status>.
             // Always rewritten on edit: changed text invalidates any earlier review, so a stale subState goes too.
@@ -601,6 +607,19 @@ fn target_seg(id: &str, state: State, target: Option<RichText>, loc: TargetLoc) 
         match_pct: None,
         loc,
         state_tag: None,
+    }
+}
+
+/// The runs serialize to well-formed XML (e.g. a model dropped a closing `{/1}` of a `<g>`).
+pub fn well_formed(rt: &RichText) -> bool {
+    let body = [b"<x>".as_slice(), &serialize(rt), b"</x>"].concat();
+    let mut r = Reader::from_reader(body.as_slice());
+    loop {
+        match r.read_event() {
+            Ok(Event::Eof) => return true,
+            Err(_) => return false,
+            _ => {}
+        }
     }
 }
 

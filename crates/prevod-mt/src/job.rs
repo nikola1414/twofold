@@ -25,6 +25,8 @@ pub struct Outcome {
     pub from_memory: usize,
     /// Ids of the segments written (all as draft).
     pub written: Vec<String>,
+    /// Ids of segments left untranslated because the reply broke the inline tags.
+    pub skipped: Vec<String>,
     /// QA blockers in the written segments.
     pub blockers: usize,
     /// The new file bytes; `None` for a dry run.
@@ -145,6 +147,7 @@ pub fn pretranslate(
     }
 
     let mut writes = Vec::new();
+    let mut skipped = Vec::new();
     let total = plans.len();
     for (done, p) in plans.into_iter().enumerate() {
         if let Some(f) = cx.progress {
@@ -162,7 +165,12 @@ pub fn pretranslate(
                     .find(|s| s.id == id)
                     .expect("planned segment")
                     .source;
-                (id, from_tag_text(&reply, source))
+                let target = from_tag_text(&reply, source);
+                if !prevod_xliff::well_formed(&target) {
+                    skipped.push(id);
+                    continue;
+                }
+                (id, target)
             }
         };
         writes.push(Write {
@@ -230,6 +238,7 @@ pub fn pretranslate(
         from_memory,
         written,
         blockers,
+        skipped,
         output: Some(output),
     })
 }

@@ -100,13 +100,14 @@ pub fn run(a: Args) -> Result<String, String> {
         return Ok("dry run: nothing sent, nothing written".into());
     };
 
-    let (mut written, mut blockers) = (0, 0);
+    let (mut written, mut blockers, mut skipped) = (0, 0, 0);
     let mut changed = HashMap::new();
     for (doc_name, doc) in &docs {
         let r = prevod_mt::job::pretranslate(doc, &cx, provider.as_ref(), false, |_, _| {})
             .map_err(|e| format!("{doc_name}: {}", e.0))?;
         written += r.written.len();
         blockers += r.blockers;
+        skipped += r.skipped.len();
         if let Some(bytes) = r.output.filter(|_| !r.written.is_empty() || !package) {
             changed.insert(doc_name.clone(), bytes);
         }
@@ -122,7 +123,7 @@ pub fn run(a: Args) -> Result<String, String> {
         std::fs::write(dest, bytes).map_err(|e| format!("{out}: {e}"))?;
     }
     Ok(format!(
-        "{out}: {written} draft(s) written ({from_memory} from memory, {} by {name}); {blockers} QA blocker(s), run prevod qa",
+        "{out}: {written} draft(s) written ({from_memory} from memory, {} by {name}); {skipped} left untranslated (reply broke the inline tags); {blockers} QA blocker(s), run prevod qa",
         written - from_memory
     ))
 }
